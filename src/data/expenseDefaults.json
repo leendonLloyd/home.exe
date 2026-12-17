@@ -1,0 +1,23 @@
+{
+  "banks": [
+    { "id": "bdo", "name": "BDO", "credit": true, "logo": "https://www.google.com/s2/favicons?domain=bdo.com.ph&sz=64" },
+    { "id": "bpi", "name": "BPI", "credit": true, "logo": "https://www.google.com/s2/favicons?domain=bpi.com.ph&sz=64" },
+    { "id": "rcbc", "name": "RCBC", "credit": true, "logo": "https://www.google.com/s2/favicons?domain=rcbc.com&sz=64" },
+    { "id": "unionbank", "name": "Unionbank", "credit": true, "logo": "https://www.google.com/s2/favicons?domain=unionbankph.com&sz=64" },
+    { "id": "maya", "name": "Maya", "logo": "https://www.google.com/s2/favicons?domain=maya.ph&sz=64" },
+    { "id": "maribank", "name": "Maribank", "logo": "https://www.google.com/s2/favicons?domain=maribank.ph&sz=64" },
+    { "id": "banko", "name": "Banko", "logo": "https://www.google.com/s2/favicons?domain=banko.com.ph&sz=64" }
+  ],
+  "cardTypes": [
+    { "id": "jcb", "name": "JCB", "logo": "https://upload.wikimedia.org/wikipedia/commons/4/40/JCB_logo.svg" },
+    { "id": "visa", "name": "Visa", "logo": "https://upload.wikimedia.org/wikipedia/commons/5/5c/Visa_Inc._logo_%282021%E2%80%93present%29.svg" },
+    { "id": "mastercard", "name": "Mastercard", "logo": "https://upload.wikimedia.org/wikipedia/commons/2/2a/Mastercard-logo.svg" }
+  ],
+  "categories": ["Food", "Groceries", "Utilities", "Transport", "Shopping", "Health", "Others"],
+  "goals": [
+    { "id": "baby-fund", "name": "Baby fund", "target": 1000000 },
+    { "id": "emergency-fund", "name": "Emergency fund", "target": 1000000 },
+    { "id": "house-fund", "name": "House fund", "target": 2000000 }
+  ],
+  "balances": ["maya", "maribank", "banko"]
+}

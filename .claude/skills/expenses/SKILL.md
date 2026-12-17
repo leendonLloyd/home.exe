@@ -1,0 +1,34 @@
+---
+name: expenses
+description: Add or update entries on the home.exe Expenses page (credit card bills, debit expenses, goals, bank balances) in Firestore. Use when the user gives a credit card SOA / statement to break down, or asks to add, change or remove an expense, goal or balance.
+---
+
+# Expenses page data
+
+The page at `#/expenses` reads `households/home/expenses` in Firestore live, so writes show up on both phones at once. Write through `scripts/expenses.mjs` only:
+
+```sh
+node scripts/expenses.mjs list
+node scripts/expenses.mjs add <goal|card|debit|balance> '<json>'
+node scripts/expenses.mjs update <id> '<json>'   # changes only the fields sent
+node scripts/expenses.mjs remove <id>
+```
+
+It needs the service-account key at `~/.config/home-exe/service-account.json` (or `GOOGLE_APPLICATION_CREDENTIALS`). If the key is missing, stop and tell the user. Never print the key, read it, or copy it into the repo.
+
+Allowed ids for banks, card types and categories are in `src/data/expenseDefaults.json`. Use those exact values.
+
+## Doc shapes (amounts are pesos, plain numbers)
+
+- `card`: `{ "bank": "bdo", "network": "visa", "amount": 18450.5, "due": "2027-01-05", "breakdown": { "Food": 3200, "Shopping": 9000 } }`. `bank` must be a bank with `credit: true`. `breakdown` is optional and splits the bill across categories; whatever it doesn't cover counts as "Credit cards" on the dashboard.
+- `debit`: `{ "name": "Meralco", "amount": 3500, "category": "Utilities", "bank": "maya" }`. `bank` may be null.
+- `goal`: `{ "name": "Baby fund", "current": 250000, "target": 1000000, "bank": "maya" }`.
+- `balance`: `{ "bank": "maribank", "amount": 140000 }`, one per bank.
+
+## From an SOA
+
+1. Read the statement and find the bank, the card network, the **total amount due** and the **payment due date**.
+2. Put each transaction into one category from `categories`, then sum by category for `breakdown`. Use `Others` when unsure. The breakdown must not add up to more than the amount due. If the amount due includes earlier balances or fees, leave them out of the breakdown so they count as "Credit cards".
+3. Run `list` first. If a card doc already exists for the same bank and network, `update` it instead of adding a duplicate.
+4. Before writing, show the user the bank, network, amount, due date and breakdown table. Write only after they confirm.
+5. Run `list` again and report what changed.

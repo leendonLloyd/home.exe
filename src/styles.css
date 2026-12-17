@@ -1,16 +1,52 @@
 :root {
-  --bg: #f4f6fb;
+  --bg: #f5f3f9;
   --surface: #ffffff;
-  --surface-2: #eef1f7;
-  --line: #dfe4ee;
-  --text: #1b2331;
-  --muted: #6c7789;
-  --accent: #4d5fe3;
+  --surface-2: #ece7f5;
+  --line: #e0d9ec;
+  --text: #2d2836;
+  --muted: #776f84;
+  --accent: #7d62b8;
+  --on-accent: #ffffff;
+  --heading: #5d4a8c;
+  --sage: #6f8f6a;
+  --sage-soft: #e6eee3;
+  --dash-from: #ece5f7;
+  --dash-to: #e3ecdf;
   --danger: #d93a55;
   --warm: #c88413;
   --good: #1f6b3a;
   --radius: 14px;
   color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16141b;
+    --surface: #211e28;
+    --surface-2: #2c2836;
+    --line: #38324a;
+    --text: #ede9f4;
+    --muted: #a59db3;
+    --accent: #b79ef0;
+    --on-accent: #1b1424;
+    --heading: #c9b6f5;
+    --sage: #a3c49b;
+    --sage-soft: #2a3429;
+    --dash-from: #2a2438;
+    --dash-to: #232d24;
+    --danger: #ff7d92;
+    --warm: #e8a94c;
+    --good: #8fcf9c;
+    color-scheme: dark;
+  }
+
+  /* Card-network logos are dark-on-transparent and vanish on a dark card. */
+  .xp-net,
+  .chip .xp-logo {
+    background: #f4f1f8;
+    border-radius: 3px;
+    padding: 1px 2px;
+  }
 }
 
 * {
@@ -409,7 +445,7 @@ p {
 
 .stepper button:active {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .stepper-value {
@@ -446,7 +482,7 @@ p {
 .btn.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .btn.danger {
@@ -775,7 +811,7 @@ button {
 
 .plan-switch button[aria-pressed='true'] {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .daybar {
@@ -1499,5 +1535,243 @@ table.log .sum {
      need the same treatment to avoid three very wide ones per row. */
   .screen.wide .grid {
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+}
+
+/* ---------- expenses ---------- */
+
+.scroll.xp {
+  gap: 10px;
+}
+
+.xp-dash {
+  background: linear-gradient(135deg, var(--dash-from), var(--dash-to));
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.xp-dash .kpi-total-value {
+  font-size: 26px;
+}
+
+.xp-dash-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.xp-break {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+}
+
+.xp-break-row {
+  display: grid;
+  grid-template-columns: 84px 1fr 84px;
+  align-items: center;
+  gap: 8px;
+}
+
+.xp-break-row strong {
+  text-align: right;
+}
+
+.xp-break-row span {
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.xp-break-row i,
+.xp-bar {
+  height: 5px;
+  border-radius: 99px;
+  background: linear-gradient(var(--accent), var(--accent)) no-repeat left / var(--w) 100%, var(--surface-2);
+}
+
+.xp-bar {
+  background: linear-gradient(var(--sage), var(--sage)) no-repeat left / var(--w) 100%, var(--sage-soft);
+}
+
+.xp-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.xp-sec-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.xp-sec-head h2 {
+  flex: 1;
+  color: var(--heading);
+}
+
+.xp-sec-total {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.xp-sec-head .micro-btn {
+  background: var(--sage-soft);
+  color: var(--sage);
+  font-size: 15px;
+}
+
+.xp-list > li {
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.xp-goal {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.xp-bar {
+  flex: 1 0 100%;
+}
+
+.xp-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.xp-row-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.xp-pills {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.xp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px 1px 3px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.xp-logo {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+  border-radius: 3px;
+}
+
+.xp-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.xp-card.xp-add {
+  justify-content: center;
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--sage) 55%, var(--line));
+  background: color-mix(in srgb, var(--sage-soft) 50%, transparent);
+  color: var(--sage);
+  font-size: 12px;
+  font-weight: 600;
+  min-height: 44px;
+}
+
+.xp-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 7px 4px 7px 6px;
+  text-align: left;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.xp-card-main,
+.xp-card-side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.xp-card-side {
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.xp-net {
+  height: 11px;
+  max-width: 22px;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+
+.xp-card .xp-pill {
+  padding: 2px 3px;
+}
+
+.xp-card .xp-card-main {
+  white-space: nowrap;
+}
+
+.xp-card-main .muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.xp-card strong {
+  font-size: 13px;
+  letter-spacing: -0.02em;
+}
+
+.xp-card strong small {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.xp-card .muted {
+  font-size: 11px;
+}
+
+@media (max-width: 380px) {
+  .xp-card {
+    gap: 1px;
+    padding-left: 5px;
+  }
+
+  .xp-card strong {
+    font-size: 12px;
+  }
+
+  .xp-card strong small {
+    font-size: 9px;
   }
 }
