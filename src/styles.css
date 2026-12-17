@@ -1682,6 +1682,10 @@ table.log .sum {
   white-space: nowrap;
 }
 
+.xp-cash {
+  color: var(--sage);
+}
+
 .xp-logo {
   width: 14px;
   height: 14px;

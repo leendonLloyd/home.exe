@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ExpenseSheet from '../components/ExpenseSheet';
+import Icon from '../components/Icon';
 import DEFAULTS from '../data/expenseDefaults.json';
 import { useExpensesStore } from '../lib/expensesCloud';
 
@@ -64,6 +65,7 @@ export default function Expenses() {
         </span>
         <span className="xp-card-side">
           {bank ? <span className="xp-pill" title={bank.name}><img className="xp-logo" src={bank.logo} alt={bank.name} /></span> : null}
+          {!bank && kind === 'debit' ? <span className="xp-pill xp-cash" title="Cash"><Icon name="cash" size={14} /></span> : null}
           {network ? <img className="xp-net" src={network.logo} alt={network.name} /> : null}
         </span>
       </button>
@@ -141,7 +143,7 @@ export default function Expenses() {
           </div>
         </Section>
 
-        <Section title="Debit" total={peso(sum(debit))} onAdd={() => open('debit')}>
+        <Section title="Debit / Cash" total={peso(sum(debit))} onAdd={() => open('debit')}>
           <div className="xp-cards">
             {debit.map((item) => tile('debit', item, [item.name, item.category]))}
             {addTile('debit', debit)}

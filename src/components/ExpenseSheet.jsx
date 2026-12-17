@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import DEFAULTS from '../data/expenseDefaults.json';
+import Icon from './Icon';
 import Sheet from './Sheet';
 
-const TITLES = { goal: 'goal', card: 'credit card bill', debit: 'debit expense', balance: 'bank balance' };
+const TITLES = { goal: 'goal', card: 'credit card bill', debit: 'debit / cash expense', balance: 'bank balance' };
 
 export function LogoChip({ option, active, onClick }) {
   return (
     <button type="button" className={active ? 'chip active' : 'chip'} onClick={onClick}>
       {option.logo ? <img className="xp-logo" src={option.logo} alt="" /> : null}
+      {option.icon ? <Icon name={option.icon} size={14} /> : null}
       {option.name}
     </button>
   );
@@ -102,8 +104,11 @@ export default function ExpenseSheet({ open, kind, item, onClose, onSave, onDele
         </>
       ) : null}
 
-      <label className="field-label">{kind === 'goal' || kind === 'debit' ? 'Bank (optional)' : 'Bank'}</label>
+      <label className="field-label">{kind === 'debit' ? 'Paid from' : kind === 'goal' ? 'Bank (optional)' : 'Bank'}</label>
       <div className="chip-wrap">
+        {kind === 'debit' ? (
+          <LogoChip option={{ name: 'Cash', icon: 'cash' }} active={!draft.bank} onClick={() => patch({ bank: null })} />
+        ) : null}
         {banks.map((bank) => (
           <LogoChip key={bank.id} option={bank} active={draft.bank === bank.id}
             onClick={() => patch({ bank: draft.bank === bank.id && kind !== 'card' && kind !== 'balance' ? null : bank.id })} />

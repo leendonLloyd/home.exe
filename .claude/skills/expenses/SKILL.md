@@ -21,7 +21,7 @@ Allowed ids for banks, card types and categories are in `src/data/expenseDefault
 ## Doc shapes (amounts are pesos, plain numbers)
 
 - `card`: `{ "bank": "bpi", "network": "visa", "name": "Signature", "amount": 18450.5, "due": "2027-01-05", "breakdown": { "Food": 3200, "Shopping": 9000 } }`. `name` is the card's product name without the bank (Amore, Signature, Platinum). RCBC has two Platinum cards, told apart by network (JCB and Mastercard). `bank` must be a bank with `credit: true`. `breakdown` is optional and splits the bill across categories; whatever it doesn't cover counts as "Credit cards" on the dashboard.
-- `debit`: `{ "name": "Meralco", "amount": 3500, "category": "Utilities", "bank": "maya" }`. `bank` may be null.
+- `debit`: `{ "name": "Meralco", "amount": 3500, "category": "Utilities", "bank": "maya" }`. `bank` null means paid in cash.
 - `goal`: `{ "name": "Baby fund", "current": 250000, "target": 1000000, "bank": "maya" }`.
 - `balance`: `{ "bank": "maribank", "amount": 140000 }`, one per bank.
 
