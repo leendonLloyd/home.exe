@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ExpenseSheet from '../components/ExpenseSheet';
+import ScanSheet from '../components/ScanSheet';
 import Icon from '../components/Icon';
 import DEFAULTS from '../data/expenseDefaults.json';
 import { useExpensesStore } from '../lib/expensesCloud';
@@ -39,6 +40,7 @@ export default function Expenses() {
   const store = useExpensesStore();
   const { goal, card, debit, balance } = store.byKind;
   const [editing, setEditing] = useState(null);
+  const [scanning, setScanning] = useState(false);
 
   const breakdown = useMemo(() => {
     const totals = {};
@@ -85,6 +87,7 @@ export default function Expenses() {
           <h1>Expenses</h1>
           <p className="muted">{store.ready ? `${card.length + debit.length} expenses` : 'Syncing…'}</p>
         </div>
+        <button type="button" className="btn small" onClick={() => setScanning(true)} disabled={!store.ready}>Scan SOA</button>
       </header>
 
       <main className="scroll xp">
@@ -157,6 +160,13 @@ export default function Expenses() {
           </div>
         </Section>
       </main>
+
+      <ScanSheet
+        open={scanning}
+        cards={card}
+        onClose={() => setScanning(false)}
+        onApply={store.applyStatement}
+      />
 
       <ExpenseSheet
         open={Boolean(editing)}

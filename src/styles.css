@@ -1786,3 +1786,31 @@ table.log .sum {
     font-size: 9px;
   }
 }
+
+.small {
+  font-size: 11px;
+}
+
+.soa-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.soa-file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.soa-figures {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.soa-figures strong {
+  font-size: 20px;
+}

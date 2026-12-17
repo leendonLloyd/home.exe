@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react';
-import { deleteDoc, setDoc, writeBatch } from 'firebase/firestore';
+import { deleteDoc, getDoc, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import DEFAULTS from '../data/expenseDefaults.json';
 import { docRef, useCloudDocs } from './cloudDocs';
 import { db } from './firebase';
@@ -42,5 +42,14 @@ export const useExpensesStore = () => {
 
   const remove = useCallback((id) => deleteDoc(ref(id)).catch(report), [report]);
 
-  return { byKind, ready, error, dismissError: () => setError(null), save, remove };
+  // update, not a merging set, so a new statement's breakdown replaces the old one instead of mixing with it.
+  const applyStatement = useCallback((id, { amount, due, breakdown }) =>
+    updateDoc(ref(id), { amount, due, breakdown }), []);
+
+  return { byKind, ready, error, dismissError: () => setError(null), save, remove, applyStatement };
 };
+
+// Kept apart from the expenses docs so the page's live listener never carries it; read only when scanning.
+const keyRef = () => docRef('settings', 'anthropic');
+// Set by hand in the Firebase console, never from the app.
+export const loadApiKey = async () => (await getDoc(keyRef())).data()?.apiKey?.trim() || null;
