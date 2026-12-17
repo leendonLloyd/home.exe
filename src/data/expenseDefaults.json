@@ -1,9 +1,9 @@
 {
   "banks": [
-    { "id": "bdo", "name": "BDO", "credit": true, "logo": "https://www.google.com/s2/favicons?domain=bdo.com.ph&sz=64" },
-    { "id": "bpi", "name": "BPI", "credit": true, "logo": "https://www.google.com/s2/favicons?domain=bpi.com.ph&sz=64" },
-    { "id": "rcbc", "name": "RCBC", "credit": true, "logo": "https://www.google.com/s2/favicons?domain=rcbc.com&sz=64" },
-    { "id": "unionbank", "name": "Unionbank", "credit": true, "logo": "https://www.google.com/s2/favicons?domain=unionbankph.com&sz=64" },
+    { "id": "bdo", "name": "BDO", "credit": true, "logo": "https://www.google.com/s2/favicons?domain=bdo.com.ph&sz=64", "art": { "from": "#1f5fd1", "to": "#0b2a66" } },
+    { "id": "bpi", "name": "BPI", "credit": true, "logo": "https://www.google.com/s2/favicons?domain=bpi.com.ph&sz=64", "art": { "from": "#d4213d", "to": "#7a0b1f" } },
+    { "id": "rcbc", "name": "RCBC", "credit": true, "logo": "https://www.google.com/s2/favicons?domain=rcbc.com&sz=64", "art": { "from": "#2c63b5", "to": "#10295a" } },
+    { "id": "unionbank", "name": "Unionbank", "credit": true, "logo": "https://www.google.com/s2/favicons?domain=unionbankph.com&sz=64", "art": { "from": "#ff8a1f", "to": "#b84a00" } },
     { "id": "maya", "name": "Maya", "logo": "https://www.google.com/s2/favicons?domain=maya.ph&sz=64" },
     { "id": "maribank", "name": "Maribank", "logo": "https://www.google.com/s2/favicons?domain=maribank.ph&sz=64" },
     { "id": "banko", "name": "Banko", "logo": "https://www.google.com/s2/favicons?domain=banko.com.ph&sz=64" }
@@ -13,6 +13,15 @@
     { "id": "visa", "name": "Visa", "logo": "https://upload.wikimedia.org/wikipedia/commons/5/5c/Visa_Inc._logo_%282021%E2%80%93present%29.svg" },
     { "id": "mastercard", "name": "Mastercard", "logo": "https://upload.wikimedia.org/wikipedia/commons/2/2a/Mastercard-logo.svg" }
   ],
+  "billers": [
+    { "id": "pldt", "name": "PLDT", "category": "Utilities", "logo": "https://www.google.com/s2/favicons?domain=pldthome.com&sz=64" },
+    { "id": "meralco", "name": "Meralco", "category": "Utilities", "logo": "https://www.google.com/s2/favicons?domain=company.meralco.com.ph&sz=64" },
+    { "id": "byd", "name": "BYD Auto Loan", "category": "Transport", "logo": "https://www.google.com/s2/favicons?domain=bydcarsphilippines.com&sz=64" }
+  ],
+  "owners": [
+    { "id": "don", "name": "Don" },
+    { "id": "shy", "name": "Shy" }
+  ],
   "categories": ["Food", "Groceries", "Utilities", "Transport", "Shopping", "Health", "Others"],
   "goals": [
     { "id": "baby-fund", "name": "Baby fund", "target": 1000000 },
@@ -21,11 +30,11 @@
   ],
   "balances": ["maya", "maribank", "banko"],
   "cards": [
-    { "id": "bdo-platinum", "bank": "bdo", "network": "visa", "name": "Platinum" },
-    { "id": "bpi-amore", "bank": "bpi", "network": "visa", "name": "Amore" },
-    { "id": "bpi-signature", "bank": "bpi", "network": "visa", "name": "Signature" },
-    { "id": "unionbank-platinum", "bank": "unionbank", "network": "visa", "name": "Platinum" },
-    { "id": "rcbc-platinum-jcb", "bank": "rcbc", "network": "jcb", "name": "Platinum" },
-    { "id": "rcbc-platinum-mastercard", "bank": "rcbc", "network": "mastercard", "name": "Platinum" }
+    { "id": "bdo-platinum", "bank": "bdo", "network": "visa", "name": "Platinum", "art": { "from": "#d5d8dc", "to": "#878c93", "ink": "dark", "texture": "brushed" } },
+    { "id": "bpi-amore", "bank": "bpi", "network": "visa", "name": "Amore", "art": { "from": "#cfd1d3", "to": "#8a8e92", "ink": "dark", "texture": "waves" } },
+    { "id": "bpi-signature", "bank": "bpi", "network": "visa", "name": "Signature", "art": { "from": "#232226", "to": "#09090a", "accent": "#d6b46a", "texture": "dots" } },
+    { "id": "unionbank-platinum", "bank": "unionbank", "network": "visa", "name": "Platinum", "art": { "from": "#24407a", "to": "#0b1733", "texture": "sheen" } },
+    { "id": "rcbc-platinum-jcb", "bank": "rcbc", "network": "jcb", "name": "Platinum", "art": { "from": "#1e2f5e", "to": "#0c1631", "texture": "waves" } },
+    { "id": "rcbc-platinum-mastercard", "bank": "rcbc", "network": "mastercard", "name": "Platinum", "art": { "from": "#2c2c2f", "to": "#0b0b0c", "texture": "facets" } }
   ]
 }

@@ -55,12 +55,18 @@ export default function ExpenseSheet({ open, kind, item, onClose, onSave, onDele
     const data = isBudget ? { amount: num(draft.amount) } : { bank: draft.bank ?? null, [amountKey]: num(draft[amountKey]) };
     if (showName) data.name = (draft.name ?? '').trim();
     if (kind === 'goal') data.target = num(draft.target);
-    if (kind === 'card') Object.assign(data, { network: draft.network, due: draft.due });
+    if (kind === 'card') Object.assign(data, { network: draft.network, due: draft.due, owner: draft.owner ?? null });
     if (kind === 'debit') data.category = draft.category ?? 'Others';
-    if (kind === 'bill') Object.assign(data, { day: num(draft.day), category: draft.category ?? 'Utilities' });
+    if (kind === 'bill') Object.assign(data, { day: num(draft.day), category: draft.category ?? 'Utilities', biller: draft.biller ?? null });
     onSave(data);
     onClose();
   };
+
+  // A preset fills the name and category, but never overwrites a name typed by hand.
+  const pickBiller = (biller) => patch({
+    biller: biller?.id ?? null,
+    ...(biller && (!draft.name?.trim() || DEFAULTS.billers.some((preset) => preset.name === draft.name)) ? { name: biller.name, category: biller.category } : {}),
+  });
 
   return (
     <Sheet
@@ -76,6 +82,18 @@ export default function ExpenseSheet({ open, kind, item, onClose, onSave, onDele
         </div>
       }
     >
+      {kind === 'bill' ? (
+        <>
+          <label className="field-label">Biller</label>
+          <div className="chip-wrap">
+            {DEFAULTS.billers.map((biller) => (
+              <LogoChip key={biller.id} option={biller} active={draft.biller === biller.id} onClick={() => pickBiller(biller)} />
+            ))}
+            <LogoChip option={{ name: 'Other' }} active={!draft.biller} onClick={() => pickBiller(null)} />
+          </div>
+        </>
+      ) : null}
+
       {showName ? (
         <>
           <label className="field-label" htmlFor="xp-name">{kind === 'card' ? 'Card name (optional)' : 'Name'}</label>
@@ -129,6 +147,13 @@ export default function ExpenseSheet({ open, kind, item, onClose, onSave, onDele
 
       {kind === 'card' ? (
         <>
+          <label className="field-label">Used for</label>
+          <div className="chip-wrap">
+            {[{ id: null, name: 'Shared' }, ...DEFAULTS.owners].map((owner) => (
+              <LogoChip key={owner.name} option={{ name: owner.id ? `${owner.name} (personal)` : owner.name }}
+                active={(draft.owner ?? null) === owner.id} onClick={() => patch({ owner: owner.id })} />
+            ))}
+          </div>
           <label className="field-label">Card type</label>
           <div className="chip-wrap">
             {DEFAULTS.cardTypes.map((type) => (
