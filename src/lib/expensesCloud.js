@@ -6,19 +6,27 @@ import { db } from './firebase';
 
 const ref = (id) => docRef('expenses', id);
 const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-const SEEDED = 'meta-seeded';
+// One marker per batch of defaults, so defaults added later still seed where earlier ones already did.
+const SEEDS = {
+  'meta-seeded': () => [
+    ...DEFAULTS.goals.map((goal) => [`goal-${goal.id}`, { kind: 'goal', name: goal.name, target: goal.target, current: 0, bank: null }]),
+    ...DEFAULTS.balances.map((bank) => [`balance-${bank}`, { kind: 'balance', bank, amount: 0 }]),
+  ],
+  'meta-seeded-cards': () => DEFAULTS.cards.map(({ id, ...card }) => [`card-${id}`, { kind: 'card', ...card, amount: 0, due: null }]),
+};
 
 export const useExpensesStore = () => {
   const { docs, ready, error, setError, report } = useCloudDocs('expenses');
 
   // The marker doc keeps deleted defaults deleted; fixed ids make two phones seeding at once write the same docs.
   useEffect(() => {
-    if (!docs || docs[SEEDED]) return;
+    const pending = docs ? Object.keys(SEEDS).filter((marker) => !docs[marker]) : [];
+    if (!pending.length) return;
     const batch = writeBatch(db);
-    DEFAULTS.goals.forEach((goal) =>
-      batch.set(ref(`goal-${goal.id}`), { kind: 'goal', name: goal.name, target: goal.target, current: 0, bank: null }));
-    DEFAULTS.balances.forEach((bank) => batch.set(ref(`balance-${bank}`), { kind: 'balance', bank, amount: 0 }));
-    batch.set(ref(SEEDED), { at: Date.now() });
+    pending.forEach((marker) => {
+      SEEDS[marker]().forEach(([id, data]) => batch.set(ref(id), data));
+      batch.set(ref(marker), { at: Date.now() });
+    });
     batch.commit().catch(report);
   }, [docs, report]);
 

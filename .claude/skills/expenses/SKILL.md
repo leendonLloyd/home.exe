@@ -20,15 +20,15 @@ Allowed ids for banks, card types and categories are in `src/data/expenseDefault
 
 ## Doc shapes (amounts are pesos, plain numbers)
 
-- `card`: `{ "bank": "bdo", "network": "visa", "amount": 18450.5, "due": "2027-01-05", "breakdown": { "Food": 3200, "Shopping": 9000 } }`. `bank` must be a bank with `credit: true`. `breakdown` is optional and splits the bill across categories; whatever it doesn't cover counts as "Credit cards" on the dashboard.
+- `card`: `{ "bank": "bpi", "network": "visa", "name": "Signature", "amount": 18450.5, "due": "2027-01-05", "breakdown": { "Food": 3200, "Shopping": 9000 } }`. `name` is the card's product name without the bank (Amore, Signature, Platinum). RCBC has two Platinum cards, told apart by network (JCB and Mastercard). `bank` must be a bank with `credit: true`. `breakdown` is optional and splits the bill across categories; whatever it doesn't cover counts as "Credit cards" on the dashboard.
 - `debit`: `{ "name": "Meralco", "amount": 3500, "category": "Utilities", "bank": "maya" }`. `bank` may be null.
 - `goal`: `{ "name": "Baby fund", "current": 250000, "target": 1000000, "bank": "maya" }`.
 - `balance`: `{ "bank": "maribank", "amount": 140000 }`, one per bank.
 
 ## From an SOA
 
-1. Read the statement and find the bank, the card network, the **total amount due** and the **payment due date**.
+1. Read the statement and find the bank, the card's name (for example BPI Signature), the card network, the **total amount due** and the **payment due date**.
 2. Put each transaction into one category from `categories`, then sum by category for `breakdown`. Use `Others` when unsure. The breakdown must not add up to more than the amount due. If the amount due includes earlier balances or fees, leave them out of the breakdown so they count as "Credit cards".
-3. Run `list` first. If a card doc already exists for the same bank and network, `update` it instead of adding a duplicate.
+3. Run `list` first. Cards already exist as docs (for example `card-bpi-signature`). Find the one with the same bank, network and name and `update` its `amount`, `due` and `breakdown`. Add a new card only if none matches, and ask first.
 4. Before writing, show the user the bank, network, amount, due date and breakdown table. Write only after they confirm.
 5. Run `list` again and report what changed.

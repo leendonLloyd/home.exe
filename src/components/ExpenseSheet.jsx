@@ -35,6 +35,7 @@ export default function ExpenseSheet({ open, kind, item, onClose, onSave, onDele
 
   const banks = kind === 'card' ? DEFAULTS.banks.filter((bank) => bank.credit) : DEFAULTS.banks;
   const named = kind === 'goal' || kind === 'debit';
+  const showName = named || kind === 'card';
   const amountKey = kind === 'goal' ? 'current' : 'amount';
 
   const valid =
@@ -47,7 +48,7 @@ export default function ExpenseSheet({ open, kind, item, onClose, onSave, onDele
   const submit = () => {
     if (!valid) return;
     const data = { bank: draft.bank ?? null, [amountKey]: num(draft[amountKey]) };
-    if (named) data.name = draft.name.trim();
+    if (showName) data.name = (draft.name ?? '').trim();
     if (kind === 'goal') data.target = num(draft.target);
     if (kind === 'card') Object.assign(data, { network: draft.network, due: draft.due });
     if (kind === 'debit') data.category = draft.category ?? 'Others';
@@ -69,10 +70,10 @@ export default function ExpenseSheet({ open, kind, item, onClose, onSave, onDele
         </div>
       }
     >
-      {named ? (
+      {showName ? (
         <>
-          <label className="field-label" htmlFor="xp-name">Name</label>
-          <input id="xp-name" value={draft.name ?? ''} maxLength={40} onChange={(event) => patch({ name: event.target.value })} />
+          <label className="field-label" htmlFor="xp-name">{kind === 'card' ? 'Card name (optional)' : 'Name'}</label>
+          <input id="xp-name" value={draft.name ?? ''} maxLength={40} placeholder={kind === 'card' ? 'e.g. Signature' : undefined} onChange={(event) => patch({ name: event.target.value })} />
         </>
       ) : null}
 

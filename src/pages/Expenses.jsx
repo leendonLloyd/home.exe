@@ -135,8 +135,8 @@ export default function Expenses() {
 
         <Section title="Credit cards" total={peso(sum(card))} onAdd={() => open('card')}>
           <div className="xp-cards">
-            {[...card].sort((a, b) => (a.due ?? '').localeCompare(b.due ?? ''))
-              .map((item) => tile('card', item, [dueLabel(item.due)], CARD_TYPES[item.network]))}
+            {[...card].sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'))
+              .map((item) => tile('card', item, [item.name, dueLabel(item.due)].filter(Boolean), CARD_TYPES[item.network]))}
             {addTile('card', card)}
           </div>
         </Section>

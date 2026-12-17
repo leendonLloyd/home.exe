@@ -19,5 +19,13 @@
     { "id": "emergency-fund", "name": "Emergency fund", "target": 1000000 },
     { "id": "house-fund", "name": "House fund", "target": 2000000 }
   ],
-  "balances": ["maya", "maribank", "banko"]
+  "balances": ["maya", "maribank", "banko"],
+  "cards": [
+    { "id": "bdo-platinum", "bank": "bdo", "network": "visa", "name": "Platinum" },
+    { "id": "bpi-amore", "bank": "bpi", "network": "visa", "name": "Amore" },
+    { "id": "bpi-signature", "bank": "bpi", "network": "visa", "name": "Signature" },
+    { "id": "unionbank-platinum", "bank": "unionbank", "network": "visa", "name": "Platinum" },
+    { "id": "rcbc-platinum-jcb", "bank": "rcbc", "network": "jcb", "name": "Platinum" },
+    { "id": "rcbc-platinum-mastercard", "bank": "rcbc", "network": "mastercard", "name": "Platinum" }
+  ]
 }
