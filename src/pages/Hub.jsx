@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../components/Icon';
 
@@ -12,7 +13,23 @@ const APPS = [
   { to: '/games', name: 'Wedding games', description: 'Questions, answers and songs for the games page', icon: 'dice' },
 ];
 
+const THEMES = [
+  { id: 'auto', label: 'Theme: follow phone', icon: ['sun', 'moon'] },
+  { id: 'light', label: 'Theme: light', icon: ['sun'] },
+  { id: 'dark', label: 'Theme: dark', icon: ['moon'] },
+];
+
 export default function Hub() {
+  const [theme, setTheme] = useState(() => localStorage.getItem('home.exe:theme') || 'auto');
+  const current = THEMES.find((entry) => entry.id === theme) ?? THEMES[0];
+
+  const cycle = () => {
+    const next = THEMES[(THEMES.indexOf(current) + 1) % THEMES.length].id;
+    localStorage.setItem('home.exe:theme', next);
+    window.applyTheme();
+    setTheme(next);
+  };
+
   return (
     <div className="screen">
       <header className="app-bar">
@@ -20,6 +37,9 @@ export default function Hub() {
           <h1>home.exe</h1>
           <p className="muted">Mini apps for the house</p>
         </div>
+        <button type="button" className="icon-btn theme-btn" onClick={cycle} aria-label={current.label} title={current.label}>
+          {current.icon.map((name) => <Icon key={name} name={name} size={current.icon.length > 1 ? 16 : 18} />)}
+        </button>
       </header>
 
       <main className="scroll">

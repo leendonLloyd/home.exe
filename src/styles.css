@@ -19,34 +19,32 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #16141b;
-    --surface: #211e28;
-    --surface-2: #2c2836;
-    --line: #38324a;
-    --text: #ede9f4;
-    --muted: #a59db3;
-    --accent: #b79ef0;
-    --on-accent: #1b1424;
-    --heading: #c9b6f5;
-    --sage: #a3c49b;
-    --sage-soft: #2a3429;
-    --dash-from: #2a2438;
-    --dash-to: #232d24;
-    --danger: #ff7d92;
-    --warm: #e8a94c;
-    --good: #8fcf9c;
-    color-scheme: dark;
-  }
+:root[data-theme='dark'] {
+  --bg: #16141b;
+  --surface: #211e28;
+  --surface-2: #2c2836;
+  --line: #38324a;
+  --text: #ede9f4;
+  --muted: #a59db3;
+  --accent: #b79ef0;
+  --on-accent: #1b1424;
+  --heading: #c9b6f5;
+  --sage: #a3c49b;
+  --sage-soft: #2a3429;
+  --dash-from: #2a2438;
+  --dash-to: #232d24;
+  --danger: #ff7d92;
+  --warm: #e8a94c;
+  --good: #8fcf9c;
+  color-scheme: dark;
+}
 
-  /* Card-network logos are dark-on-transparent and vanish on a dark card. */
-  .xp-net,
-  .chip .xp-logo {
-    background: #f4f1f8;
-    border-radius: 3px;
-    padding: 1px 2px;
-  }
+/* Card-network logos are dark-on-transparent and vanish on a dark card. */
+[data-theme='dark'] .xp-net,
+[data-theme='dark'] .chip .xp-logo {
+  background: #f4f1f8;
+  border-radius: 3px;
+  padding: 1px 2px;
 }
 
 * {
@@ -521,6 +519,15 @@ p {
   color: var(--text);
   font-size: 15px;
   text-decoration: none;
+}
+
+.theme-btn {
+  display: flex;
+  gap: 2px;
+  width: auto;
+  min-width: 34px;
+  padding: 0 8px;
+  color: var(--accent);
 }
 
 .micro-btn {

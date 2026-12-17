@@ -3,8 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
-    <meta name="theme-color" content="#f5f3f9" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#16141b" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f5f3f9" />
+    <script>
+      // Runs before first paint so a saved light/dark choice never flashes the other theme.
+      (function () {
+        var media = matchMedia('(prefers-color-scheme: dark)');
+        window.applyTheme = function () {
+          var pick = localStorage.getItem('home.exe:theme') || 'auto';
+          var dark = pick === 'auto' ? media.matches : pick === 'dark';
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+          document.querySelector('meta[name=theme-color]').content = dark ? '#16141b' : '#f5f3f9';
+        };
+        applyTheme();
+        media.addEventListener('change', applyTheme);
+      })();
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>home.exe</title>
   </head>
