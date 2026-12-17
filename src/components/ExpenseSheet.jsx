@@ -39,7 +39,8 @@ export default function ExpenseSheet({ open, kind, item, onClose, onSave, onDele
   const named = kind === 'goal' || kind === 'debit' || kind === 'bill';
   const paidFrom = kind === 'debit' || kind === 'bill';
   const isBudget = kind === 'budget';
-  const showName = named || kind === 'card';
+  const showName = named || kind === 'card' || kind === 'balance';
+  const optionalName = { card: ['Card name (optional)', 'e.g. Signature'], balance: ['Account name (optional)', 'e.g. Savings, Don'] }[kind];
   const amountKey = kind === 'goal' ? 'current' : 'amount';
 
   const valid =
@@ -96,8 +97,8 @@ export default function ExpenseSheet({ open, kind, item, onClose, onSave, onDele
 
       {showName ? (
         <>
-          <label className="field-label" htmlFor="xp-name">{kind === 'card' ? 'Card name (optional)' : 'Name'}</label>
-          <input id="xp-name" value={draft.name ?? ''} maxLength={40} placeholder={kind === 'card' ? 'e.g. Signature' : undefined} onChange={(event) => patch({ name: event.target.value })} />
+          <label className="field-label" htmlFor="xp-name">{optionalName?.[0] ?? 'Name'}</label>
+          <input id="xp-name" value={draft.name ?? ''} maxLength={40} placeholder={optionalName?.[1]} onChange={(event) => patch({ name: event.target.value })} />
         </>
       ) : null}
 

@@ -231,7 +231,8 @@ export default function Expenses() {
 
         <Section title="Bank balances" total={peso(sum(balance))} onAdd={() => open('balance')}>
           <div className="xp-cards">
-            {balance.map((item) => tile('balance', item, [BANKS[item.bank]?.name]))}
+            {[...balance].sort((a, b) => `${BANKS[a.bank]?.name} ${a.name ?? ''}`.localeCompare(`${BANKS[b.bank]?.name} ${b.name ?? ''}`))
+              .map((item) => tile('balance', item, [item.name, BANKS[item.bank]?.name].filter(Boolean)))}
             {addTile('balance', balance)}
           </div>
         </Section>

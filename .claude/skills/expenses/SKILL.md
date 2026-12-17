@@ -24,7 +24,7 @@ Allowed ids for banks, card types and categories are in `src/data/expenseDefault
 - `bill`: a monthly bill, `{ "name": "Converge", "amount": 1899, "day": 5, "category": "Utilities", "bank": null }`. `day` is the due day of the month (1–31); `bank` null means paid in cash. `biller` is `"pldt"`, `"meralco"`, `"byd"` (auto loan) or null, and picks the logo.
 - `debit`: `{ "name": "Meralco", "amount": 3500, "category": "Utilities", "bank": "maya" }`. `bank` null means paid in cash.
 - `goal`: `{ "name": "Baby fund", "current": 250000, "target": 1000000, "bank": "maya" }`.
-- `balance`: `{ "bank": "maribank", "amount": 140000 }`, one per bank.
+- `balance`: `{ "bank": "maya", "name": "Savings", "amount": 140000 }`. A bank can have several accounts, told apart by `name` (optional).
 
 ## From an SOA
 
