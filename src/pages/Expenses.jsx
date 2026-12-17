@@ -11,6 +11,8 @@ const sum = (rows, key = 'amount') => rows.reduce((total, row) => total + (row[k
 const BANKS = Object.fromEntries(DEFAULTS.banks.map((bank) => [bank.id, bank]));
 // Parsed as local midnight: a bare yyyy-mm-dd string would be read as UTC and can show the day before.
 const dueLabel = (due) => (due ? `Due ${new Date(`${due}T00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })}` : 'No due date');
+const ordinal = (day) => `${day}${[1, 21, 31].includes(day) ? 'st' : [2, 22].includes(day) ? 'nd' : [3, 23].includes(day) ? 'rd' : 'th'}`;
+const BUDGET_WARN_AT = 0.8;
 const CARD_TYPES = Object.fromEntries(DEFAULTS.cardTypes.map((type) => [type.id, type]));
 
 function Pill({ option }) {
@@ -38,7 +40,7 @@ function Section({ title, total, onAdd, children }) {
 
 export default function Expenses() {
   const store = useExpensesStore();
-  const { goal, card, debit, balance } = store.byKind;
+  const { goal, card, bill, debit, balance } = store.byKind;
   const [editing, setEditing] = useState(null);
   const [scanning, setScanning] = useState(false);
 
@@ -50,11 +52,13 @@ export default function Expenses() {
       split.forEach(([name, value]) => add(name, value));
       add('Credit cards', row.amount - split.reduce((total, [, value]) => total + value, 0));
     });
-    debit.forEach((row) => add(row.category, row.amount));
+    [...bill, ...debit].forEach((row) => add(row.category, row.amount));
     return Object.entries(totals).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]);
-  }, [card, debit]);
+  }, [card, bill, debit]);
 
-  const total = sum(card) + sum(debit);
+  const total = sum(card) + sum(bill) + sum(debit);
+  const used = store.budget ? total / store.budget : 0;
+  const budgetState = used >= 1 ? 'over' : used >= BUDGET_WARN_AT ? 'near' : 'ok';
   const open = (kind, item = null) => setEditing({ kind, item });
   const tile = (kind, item, lines, network) => {
     const [whole, cents] = peso(item.amount).split('.');
@@ -67,7 +71,7 @@ export default function Expenses() {
         </span>
         <span className="xp-card-side">
           {bank ? <span className="xp-pill" title={bank.name}><img className="xp-logo" src={bank.logo} alt={bank.name} /></span> : null}
-          {!bank && kind === 'debit' ? <span className="xp-pill xp-cash" title="Cash"><Icon name="cash" size={14} /></span> : null}
+          {!bank && (kind === 'debit' || kind === 'bill') ? <span className="xp-pill xp-cash" title="Cash"><Icon name="cash" size={14} /></span> : null}
           {network ? <img className="xp-net" src={network.logo} alt={network.name} /> : null}
         </span>
       </button>
@@ -85,8 +89,9 @@ export default function Expenses() {
         <Link to="/" className="icon-btn" aria-label="Back to hub">←</Link>
         <div>
           <h1>Expenses</h1>
-          <p className="muted">{store.ready ? `${card.length + debit.length} expenses` : 'Syncing…'}</p>
+          <p className="muted">{store.ready ? `${card.length + bill.length + debit.length} expenses` : 'Syncing…'}</p>
         </div>
+        <Link to="/expenses/transactions" className="btn small">History</Link>
         <button type="button" className="btn small" onClick={() => setScanning(true)} disabled={!store.ready}>Scan SOA</button>
       </header>
 
@@ -109,6 +114,21 @@ export default function Expenses() {
               <span>In banks {peso(sum(balance))}</span>
             </div>
           </div>
+          {store.ready ? (
+            <button type="button" className={`xp-budget ${budgetState}`}
+              onClick={() => open('budget', { id: 'budget', amount: store.budget ?? undefined })}>
+              {store.budget ? (
+                <>
+                  {budgetState === 'ok' ? null : <Icon name="warning" size={14} />}
+                  <span>
+                    {budgetState === 'over' ? `Over budget by ${peso(total - store.budget)}`
+                      : `${Math.round(used * 100)}% of ${peso(store.budget)} budget`}
+                  </span>
+                  <i style={{ '--w': `${Math.min(100, used * 100)}%` }} />
+                </>
+              ) : <span>+ Set monthly budget</span>}
+            </button>
+          ) : null}
           {breakdown.length ? (
             <div className="xp-break">
               {breakdown.map(([name, value]) => (
@@ -143,6 +163,14 @@ export default function Expenses() {
             {[...card].sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'))
               .map((item) => tile('card', item, [item.name, dueLabel(item.due)].filter(Boolean), CARD_TYPES[item.network]))}
             {addTile('card', card)}
+          </div>
+        </Section>
+
+        <Section title="Bills" total={peso(sum(bill))} onAdd={() => open('bill')}>
+          <div className="xp-cards">
+            {[...bill].sort((a, b) => a.day - b.day)
+              .map((item) => tile('bill', item, [item.name, `Every ${ordinal(item.day)}`]))}
+            {addTile('bill', bill)}
           </div>
         </Section>
 

@@ -5,6 +5,7 @@ import { docRef, useCloudDocs } from './cloudDocs';
 import { db } from './firebase';
 
 const ref = (id) => docRef('expenses', id);
+const statementRef = (id) => docRef('expenseStatements', id);
 const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 // One marker per batch of defaults, so defaults added later still seed where earlier ones already did.
 const SEEDS = {
@@ -31,7 +32,7 @@ export const useExpensesStore = () => {
   }, [docs, report]);
 
   const byKind = useMemo(() => {
-    const out = { goal: [], card: [], debit: [], balance: [] };
+    const out = { goal: [], card: [], bill: [], debit: [], balance: [] };
     Object.entries(docs ?? {}).forEach(([id, value]) => out[value.kind]?.push({ ...value, id }));
     return out;
   }, [docs]);
@@ -43,10 +44,22 @@ export const useExpensesStore = () => {
   const remove = useCallback((id) => deleteDoc(ref(id)).catch(report), [report]);
 
   // update, not a merging set, so a new statement's breakdown replaces the old one instead of mixing with it.
-  const applyStatement = useCallback((id, { amount, due, breakdown }) =>
-    updateDoc(ref(id), { amount, due, breakdown }), []);
+  // The statement id is card + due date, so scanning the same SOA again replaces its lines instead of doubling them.
+  const applyStatement = useCallback((id, { amount, due, breakdown, transactions, fileName, label }) => {
+    const batch = writeBatch(db);
+    batch.update(ref(id), { amount, due, breakdown });
+    batch.set(statementRef(`${id}-${due}`), { cardId: id, label, amount, due, fileName, scannedAt: Date.now(), transactions });
+    return batch.commit();
+  }, []);
 
-  return { byKind, ready, error, dismissError: () => setError(null), save, remove, applyStatement };
+  return { byKind, budget: docs?.budget?.amount ?? null, ready, error, dismissError: () => setError(null), save, remove, applyStatement };
+};
+
+// Own collection, so the dashboard's live listener doesn't carry every transaction line.
+export const useStatements = () => {
+  const { docs, ready, error } = useCloudDocs('expenseStatements');
+  const statements = useMemo(() => Object.entries(docs ?? {}).map(([id, value]) => ({ ...value, id })), [docs]);
+  return { statements, ready, error };
 };
 
 // Kept apart from the expenses docs so the page's live listener never carries it; read only when scanning.

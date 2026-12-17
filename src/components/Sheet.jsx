@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-export default function Sheet({ open, title, onClose, children, footer }) {
+export default function Sheet({ open, title, onClose, children, footer, centered = false }) {
   useEffect(() => {
     if (!open) return undefined;
     document.body.style.overflow = 'hidden';
@@ -12,9 +12,9 @@ export default function Sheet({ open, title, onClose, children, footer }) {
   if (!open) return null;
 
   return (
-    <div className="sheet-backdrop" onClick={onClose} role="presentation">
-      <div className="sheet" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-label={title}>
-        <div className="sheet-grip" />
+    <div className={`sheet-backdrop${centered ? ' centered' : ''}`} onClick={onClose} role="presentation">
+      <div className={`sheet${centered ? ' centered' : ''}`} onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-label={title}>
+        {centered ? null : <div className="sheet-grip" />}
         <header className="sheet-head">
           <h2>{title}</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">

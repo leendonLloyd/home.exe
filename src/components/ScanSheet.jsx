@@ -33,7 +33,13 @@ export default function ScanSheet({ open, cards, onClose, onApply }) {
       patchRow(id, { status: 'ready', result, cardId: result.cardId });
     } catch (err) {
       if (err?.name === 'PasswordException') patchRow(id, { status: 'locked', wrongPassword: Boolean(password) });
-      else patchRow(id, { status: 'error', error: err?.message ?? String(err) });
+      else patchRow(id, {
+        status: 'error',
+        error: err?.message ?? String(err),
+        retry: err?.retry ?? true,
+        debug: JSON.stringify(err?.debug ?? { type: err?.name, message: err?.message, stack: err?.stack }, null, 2),
+        showDebug: false,
+      });
     }
   };
 
@@ -46,7 +52,7 @@ export default function ScanSheet({ open, cards, onClose, onApply }) {
   const saveRow = async (row) => {
     patchRow(row.id, { status: 'saving' });
     try {
-      await onApply(row.cardId, row.result);
+      await onApply(row.cardId, { ...row.result, fileName: row.file.name, label: cardLabel(cards.find((card) => card.id === row.cardId)) });
       patchRow(row.id, { status: 'saved' });
     } catch (err) {
       patchRow(row.id, { status: 'ready', error: err.message });
@@ -57,6 +63,7 @@ export default function ScanSheet({ open, cards, onClose, onApply }) {
 
   return (
     <Sheet
+      centered
       open={open}
       title="Scan SOA"
       onClose={onClose}
@@ -88,12 +95,30 @@ export default function ScanSheet({ open, cards, onClose, onApply }) {
             <div key={row.id} className="soa-row">
               <span className="muted small soa-file">{row.file.name}</span>
 
-              {row.status === 'scanning' ? <p className="muted">Opening…</p> : null}
-              {row.status === 'reading' ? <p className="muted">Claude is reading it…</p> : null}
+              {['scanning', 'reading'].includes(row.status) ? (
+                <div className="soa-loading" role="status">
+                  <span className="soa-spinner" aria-hidden="true" />
+                  <div>
+                    <p>{row.status === 'scanning' ? 'Opening the PDF…' : 'Claude is reading it…'}</p>
+                    <p className="muted small">{row.status === 'scanning' ? 'Turning pages into images' : 'Usually 20–60 seconds'}</p>
+                  </div>
+                  <div className="soa-skeleton" aria-hidden="true"><span /><span /><span /></div>
+                </div>
+              ) : null}
               {row.status === 'error' ? (
                 <>
-                  <p className="dn small">{row.error}</p>
-                  <button type="button" className="btn small" onClick={() => scan(row.id, row.file, row.password)}>Try again</button>
+                  <p className="dn">{row.error}</p>
+                  <p className="muted small">{row.retry ? 'This usually works on a retry.' : 'Retrying won’t fix this.'}</p>
+                  <div className="soa-actions">
+                    <button type="button" className={`btn small${row.retry ? ' primary' : ''}`} onClick={() => scan(row.id, row.file, row.password)}>Try again</button>
+                    <button type="button" className="btn small" aria-expanded={row.showDebug} onClick={() => patchRow(row.id, { showDebug: !row.showDebug })}>
+                      {row.showDebug ? 'Hide debug' : 'Debug'}
+                    </button>
+                    {row.showDebug ? (
+                      <button type="button" className="btn small" onClick={() => navigator.clipboard?.writeText(row.debug)}>Copy</button>
+                    ) : null}
+                  </div>
+                  {row.showDebug ? <pre className="soa-debug">{row.debug}</pre> : null}
                 </>
               ) : null}
 
@@ -128,6 +153,7 @@ export default function ScanSheet({ open, cards, onClose, onApply }) {
                       ))}
                     </ul>
                   ) : null}
+                  <p className="muted small">{row.result.transactions.length} transactions, listed in History once saved.</p>
                   {row.result.warning ? <p className="warm small">{row.result.warning}</p> : null}
                   {row.error ? <p className="dn small">{row.error}</p> : null}
                   <p className="muted small">

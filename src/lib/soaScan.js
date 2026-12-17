@@ -6,6 +6,11 @@ import DEFAULTS from '../data/expenseDefaults.json';
 pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
 
 const MAX_PAGES = 12;
+const KEY_PATH = 'households/home/settings/anthropic';
+
+// Every scan failure carries whether a retry can help, and what was seen, for the sheet's Debug panel.
+const scanError = (message, retry, debug = {}) => Object.assign(new Error(message), { retry, debug });
+export const TX_TYPES = ['purchase', 'refund', 'payment', 'fee'];
 const BANKS = Object.fromEntries(DEFAULTS.banks.map((bank) => [bank.id, bank.name]));
 const NETWORKS = Object.fromEntries(DEFAULTS.cardTypes.map((type) => [type.id, type.name]));
 
@@ -15,7 +20,7 @@ export async function pdfToImages(file, password) {
   const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), password });
   try {
     const pdf = await task.promise;
-    if (pdf.numPages > MAX_PAGES) throw new Error(`This statement has ${pdf.numPages} pages; only ${MAX_PAGES} can be read at once.`);
+    if (pdf.numPages > MAX_PAGES) throw scanError(`This statement has ${pdf.numPages} pages; only ${MAX_PAGES} can be read at once.`, false, { step: 'open PDF', pages: pdf.numPages });
     const images = [];
     for (let n = 1; n <= pdf.numPages; n += 1) {
       const page = await pdf.getPage(n);
@@ -27,6 +32,13 @@ export async function pdfToImages(file, password) {
       images.push(canvas.toDataURL('image/jpeg', 0.85).split(',')[1]);
     }
     return images;
+  } catch (err) {
+    if (err?.name === 'PasswordException' || err?.retry !== undefined) throw err;
+    throw scanError(
+      err?.name === 'InvalidPDFException' ? 'This file is not a readable PDF.' : 'The PDF could not be opened on this phone.',
+      err?.name !== 'InvalidPDFException',
+      { step: 'open PDF', type: err?.name, message: err?.message },
+    );
   } finally {
     await task.destroy();
   }
@@ -37,18 +49,24 @@ export async function readStatement(apiKey, images, cards) {
   const schema = {
     type: 'object',
     additionalProperties: false,
-    required: ['cardId', 'amountDue', 'dueDate', 'breakdown', 'warning'],
+    required: ['cardId', 'amountDue', 'dueDate', 'transactions', 'warning'],
     properties: {
       cardId: { type: 'string', enum: [...cardIds, 'none'] },
       amountDue: { type: 'number' },
       dueDate: { type: 'string', format: 'date' },
-      breakdown: {
+      transactions: {
         type: 'array',
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['category', 'amount'],
-          properties: { category: { type: 'string', enum: DEFAULTS.categories }, amount: { type: 'number' } },
+          required: ['date', 'merchant', 'amount', 'type', 'category'],
+          properties: {
+            date: { type: 'string', format: 'date' },
+            merchant: { type: 'string' },
+            amount: { type: 'number' },
+            type: { type: 'string', enum: TX_TYPES },
+            category: { type: 'string', enum: DEFAULTS.categories },
+          },
         },
       },
       warning: { type: 'string' },
@@ -64,7 +82,13 @@ Give:
 - cardId: the card this statement belongs to, matched by bank, card name and network, or "none" if none of them match.
 - amountDue: the total amount due on this statement.
 - dueDate: the payment due date.
-- breakdown: this statement's new purchases summed by category (${DEFAULTS.categories.join(', ')}). Use Others when unsure. Leave out payments, credits, the previous balance, interest and fees, so the breakdown never adds up to more than amountDue.
+- transactions: every transaction line on the statement, in the order listed. For each:
+  - date: the transaction date (use the posting date if that is the only one; infer the year from the statement period).
+  - merchant: the merchant or description as printed, cleaned of reference numbers.
+  - amount: always positive.
+  - type: purchase, refund (a merchant credit or reversal), payment (a payment to the card), or fee (interest, finance charges, late fees, annual fees).
+  - category: ${DEFAULTS.categories.join(', ')}. Use Others when unsure, and for payments and fees.
+  Leave out the previous balance and summary lines; they are not transactions.
 - warning: anything the person should double-check, such as a figure you could not read clearly, or an empty string.`;
 
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
@@ -85,25 +109,59 @@ Give:
       }],
     });
   } catch (err) {
-    if (err instanceof Anthropic.AuthenticationError) throw new Error('The Claude API key was rejected. Replace it in the Firebase console (households/home/settings/anthropic).');
-    if (err instanceof Anthropic.PermissionDeniedError) throw new Error('The Claude API key is not allowed to do this. Check it in the Claude Console.');
-    if (err instanceof Anthropic.RateLimitError) throw new Error('Claude is busy or the spend limit was reached. Try again in a minute.');
-    if (err instanceof Anthropic.APIError) throw new Error(`Claude API error ${err.status ?? ''}: ${err.message}`);
-    throw err;
+    // Only chosen fields, so the key in the request headers can never end up in the Debug panel.
+    const debug = { step: 'call Claude', status: err?.status, requestId: err?.requestID, message: err?.message, error: err?.error };
+    // APIConnectionError extends APIError, so it is checked first.
+    if (err instanceof Anthropic.APIConnectionError) throw scanError('Could not reach Claude. Check the connection.', true, debug);
+    if (err instanceof Anthropic.AuthenticationError) throw scanError(`The Claude API key was rejected. Replace it in the Firebase console (${KEY_PATH}).`, false, debug);
+    if (err instanceof Anthropic.PermissionDeniedError) throw scanError('The Claude API key is not allowed to do this. Check it in the Claude Console.', false, debug);
+    if (err instanceof Anthropic.RateLimitError) throw scanError('Claude is busy, or the spend limit was reached.', true, debug);
+    if (err instanceof Anthropic.APIError) {
+      const retry = !err.status || err.status >= 500;
+      throw scanError(retry ? 'Claude had a problem on its side.' : `Claude could not take this request (${err.status}).`, retry, debug);
+    }
+    throw scanError('Something went wrong calling Claude.', true, debug);
   }
-  if (response.stop_reason === 'refusal') throw new Error('Claude declined to read this statement.');
-  if (response.stop_reason === 'max_tokens') throw new Error('Claude ran out of room before finishing. Try again.');
+
+  const answer = response.content.find((block) => block.type === 'text')?.text ?? '';
+  const seen = {
+    step: 'read answer', requestId: response._request_id, model: response.model, stopReason: response.stop_reason,
+    stopDetails: response.stop_details, usage: response.usage, answer: answer.slice(0, 3000),
+  };
+  if (response.stop_reason === 'refusal') throw scanError('Claude declined to read this statement.', false, seen);
+  if (response.stop_reason === 'max_tokens') throw scanError('Claude ran out of room before finishing.', true, seen);
 
   // Model output is untrusted input to the database: check every field before it can be saved.
-  const raw = JSON.parse(response.content.find((block) => block.type === 'text')?.text ?? '{}');
-  const isAmount = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0;
-  if (!isAmount(raw.amountDue)) throw new Error('Claude did not return a usable amount due.');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw.dueDate ?? '')) throw new Error('Claude did not return a usable due date.');
-  const breakdown = {};
-  for (const line of raw.breakdown ?? []) {
-    if (!DEFAULTS.categories.includes(line.category) || !isAmount(line.amount)) throw new Error('Claude returned a breakdown line that does not fit.');
-    breakdown[line.category] = Math.round(((breakdown[line.category] ?? 0) + line.amount) * 100) / 100;
+  let raw;
+  try {
+    raw = JSON.parse(answer);
+  } catch {
+    throw scanError('Claude\'s answer was not in the expected format.', true, seen);
   }
+  const isAmount = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+  if (!isAmount(raw.amountDue)) throw scanError('Claude did not return a usable amount due.', true, seen);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw.dueDate ?? '')) throw scanError('Claude did not return a usable due date.', true, seen);
+  const transactions = (raw.transactions ?? []).map((line) => {
+    if (!DEFAULTS.categories.includes(line.category) || !TX_TYPES.includes(line.type) || !isAmount(line.amount)) {
+      throw scanError('Claude returned a transaction line that does not fit.', true, seen);
+    }
+    return {
+      date: /^\d{4}-\d{2}-\d{2}$/.test(line.date ?? '') ? line.date : null,
+      merchant: String(line.merchant ?? '').trim().slice(0, 80),
+      amount: line.amount,
+      type: line.type,
+      category: line.category,
+    };
+  });
+  // Built from the lines, so the dashboard split and the audit list can never disagree.
+  const breakdown = {};
+  transactions.forEach(({ type, category, amount }) => {
+    if (type === 'purchase' || type === 'refund') breakdown[category] = (breakdown[category] ?? 0) + (type === 'refund' ? -amount : amount);
+  });
+  Object.entries(breakdown).forEach(([category, value]) => {
+    if (value > 0) breakdown[category] = Math.round(value * 100) / 100;
+    else delete breakdown[category];
+  });
   const warnings = [raw.warning?.trim()].filter(Boolean);
   const split = Object.values(breakdown).reduce((total, value) => total + value, 0);
   if (split > raw.amountDue + 0.01) warnings.push('The breakdown adds up to more than the amount due.');
@@ -114,6 +172,7 @@ Give:
     amount: raw.amountDue,
     due: raw.dueDate,
     breakdown,
+    transactions,
     warning: warnings.join(' '),
     // Claude Opus 5.5 list price, $4 in / $20 out per million tokens; a fallback model may bill differently.
     costUsd: (input * 4 + output * 20) / 1e6,
