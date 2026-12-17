@@ -2177,3 +2177,25 @@ table.log .sum {
   height: 15px;
   max-width: 27px;
 }
+
+.xp-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.xp-left strong {
+  color: var(--sage);
+  font-size: 18px;
+}
+
+.xp-left.near strong {
+  color: var(--warm);
+}
+
+.xp-left.over strong {
+  color: var(--danger);
+}

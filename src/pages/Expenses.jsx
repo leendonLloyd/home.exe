@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ExpenseSheet from '../components/ExpenseSheet';
 import ScanSheet from '../components/ScanSheet';
@@ -78,6 +78,13 @@ export default function Expenses() {
     .map((owner) => ({ ...owner, total: sum(owner.cards), breakdown: breakdownOf(owner.cards) })), [card]);
 
   const total = sum(shared) + sum(bill) + sum(debit);
+  const saved = sum(goal, 'current');
+  const inBanks = sum(balance);
+
+  // The hub stays off Firestore, so it shows the totals from the last visit here.
+  useEffect(() => {
+    if (store.ready) localStorage.setItem('home.exe:expenses-summary', JSON.stringify({ saved, inBanks }));
+  }, [store.ready, saved, inBanks]);
   const used = store.budget ? total / store.budget : 0;
   const budgetState = used >= 1 ? 'over' : used >= BUDGET_WARN_AT ? 'near' : 'ok';
   const open = (kind, item = null) => setEditing({ kind, item });
@@ -135,10 +142,12 @@ export default function Expenses() {
               <span className="kpi-total-value">{peso(total)}</span>
               <span className="kpi-total-label">total expenses</span>
             </div>
-            <div className="kpi-total-meta">
-              <span>Saved {peso(sum(goal, 'current'))}</span>
-              <span>In banks {peso(sum(balance))}</span>
-            </div>
+            {store.budget ? (
+              <div className={`xp-left ${budgetState}`}>
+                <strong>{peso(Math.abs(store.budget - total))}</strong>
+                <span>{budgetState === 'over' ? 'over budget' : 'left this month'}</span>
+              </div>
+            ) : null}
           </div>
           {store.ready ? (
             <button type="button" className={`xp-budget ${budgetState}`}

@@ -19,7 +19,18 @@ const THEMES = [
   { id: 'dark', label: 'Theme: dark', icon: ['moon'] },
 ];
 
+const peso = (value) => `₱${Math.round(value).toLocaleString('en-PH')}`;
+
+const readSummary = () => {
+  try {
+    return JSON.parse(localStorage.getItem('home.exe:expenses-summary'));
+  } catch {
+    return null;
+  }
+};
+
 export default function Hub() {
+  const summary = readSummary();
   const [theme, setTheme] = useState(() => localStorage.getItem('home.exe:theme') || 'auto');
   const current = THEMES.find((entry) => entry.id === theme) ?? THEMES[0];
 
@@ -50,7 +61,9 @@ export default function Hub() {
                 <Icon name={app.icon} size={24} />
               </span>
               <strong>{app.name}</strong>
-              <span className="muted">{app.description}</span>
+              <span className="muted">
+                {app.to === '/expenses' && summary ? `Saved ${peso(summary.saved)} · In banks ${peso(summary.inBanks)}` : app.description}
+              </span>
             </Link>
           ))}
         </div>
