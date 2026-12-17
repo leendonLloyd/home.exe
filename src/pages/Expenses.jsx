@@ -69,15 +69,26 @@ export default function Expenses() {
   const [personOpen, setPersonOpen] = useState(null);
   const gripY = useRef(null);
 
-  // Cards marked personal stay out of the shared dashboard, totals and budget.
-  const shared = useMemo(() => card.filter((row) => !row.owner), [card]);
-  const breakdown = useMemo(() => breakdownOf(shared, [...bill, ...debit]), [shared, bill, debit]);
+  // Cards, bills and debits marked personal stay out of the shared dashboard, totals and budget.
+  const shared = useMemo(() => ({
+    card: card.filter((row) => !row.owner),
+    other: [...bill, ...debit].filter((row) => !row.owner),
+  }), [card, bill, debit]);
+  const breakdown = useMemo(() => breakdownOf(shared.card, shared.other), [shared]);
   const personal = useMemo(() => DEFAULTS.owners
-    .map((owner) => ({ ...owner, cards: card.filter((row) => row.owner === owner.id) }))
-    .filter((owner) => owner.cards.length)
-    .map((owner) => ({ ...owner, total: sum(owner.cards), breakdown: breakdownOf(owner.cards) })), [card]);
+    .map((owner) => ({
+      ...owner,
+      cards: card.filter((row) => row.owner === owner.id),
+      others: [...bill, ...debit].filter((row) => row.owner === owner.id),
+    }))
+    .filter((owner) => owner.cards.length || owner.others.length)
+    .map((owner) => ({
+      ...owner,
+      total: sum(owner.cards) + sum(owner.others),
+      breakdown: breakdownOf(owner.cards, owner.others),
+    })), [card, bill, debit]);
 
-  const total = sum(shared) + sum(bill) + sum(debit);
+  const total = sum(shared.card) + sum(shared.other);
   const saved = sum(goal, 'current');
   const inBanks = sum(balance);
 
@@ -122,11 +133,76 @@ export default function Expenses() {
         <Link to="/" className="icon-btn" aria-label="Back to hub">←</Link>
         <div>
           <h1>Expenses</h1>
-          <p className="muted">{store.ready ? `${shared.length + bill.length + debit.length} shared expenses` : 'Syncing…'}</p>
+          <p className="muted">{store.ready ? `${shared.card.length + shared.other.length} shared expenses` : 'Syncing…'}</p>
         </div>
         <Link to="/expenses/transactions" className="btn small">History</Link>
         <button type="button" className="btn small" onClick={() => setScanning(true)} disabled={!store.ready}>Scan SOA</button>
       </header>
+
+      <div className="xp-dash-fixed">
+          <section className="kpi-total xp-dash">
+            <div className="xp-dash-top">
+              <div>
+                <span className="kpi-total-value">{peso(total)}</span>
+                <span className="kpi-total-label">total expenses</span>
+              </div>
+              {store.budget ? (
+                <div className={`xp-left ${budgetState}`}>
+                  <strong>{peso(Math.abs(store.budget - total))}</strong>
+                  <span>{budgetState === 'over' ? 'over budget' : 'left this month'}</span>
+                </div>
+              ) : null}
+            </div>
+            {store.ready ? (
+              <button type="button" className={`xp-budget ${budgetState}`}
+                onClick={() => open('budget', { id: 'budget', amount: store.budget ?? undefined })}>
+                {store.budget ? (
+                  <>
+                    {budgetState === 'ok' ? null : <Icon name="warning" size={14} />}
+                    <span>
+                      {budgetState === 'over' ? `Over budget by ${peso(total - store.budget)}`
+                        : `${Math.round(used * 100)}% of ${peso(store.budget)} budget`}
+                    </span>
+                    <i style={{ '--w': `${Math.min(100, used * 100)}%` }} />
+                  </>
+                ) : <span>+ Set monthly budget</span>}
+              </button>
+            ) : null}
+            {breakdown.length ? <BreakdownBars rows={breakdown} total={total} /> : null}
+
+            {personal.length ? (
+              <>
+                {/* A swipe down opens and up closes; a plain tap (or keyboard) toggles. */}
+                <button type="button" className="xp-grip" aria-expanded={showPersonal}
+                  aria-label={showPersonal ? 'Hide personal expenses' : 'Show personal expenses'}
+                  onPointerDown={(event) => { gripY.current = { y: event.clientY, swiped: false }; }}
+                  onPointerUp={(event) => {
+                    const moved = event.clientY - (gripY.current?.y ?? event.clientY);
+                    if (Math.abs(moved) > 12) {
+                      gripY.current.swiped = true;
+                      setShowPersonal(moved > 0);
+                    }
+                  }}
+                  onClick={() => {
+                    if (!gripY.current?.swiped) setShowPersonal((on) => !on);
+                    gripY.current = null;
+                  }}>
+                  <span />
+                </button>
+                {showPersonal ? (
+                  <div className="xp-personal">
+                    {personal.map((owner) => (
+                      <button key={owner.id} type="button" className="xp-person" data-owner={owner.id} onClick={() => setPersonOpen(owner.id)}>
+                        <span className="muted">{owner.name}</span>
+                        <strong>{peso(owner.total)}</strong>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+          </section>
+      </div>
 
       <main className="scroll xp">
         {store.error ? (
@@ -136,68 +212,6 @@ export default function Expenses() {
           </div>
         ) : null}
 
-        <section className="kpi-total xp-dash">
-          <div className="xp-dash-top">
-            <div>
-              <span className="kpi-total-value">{peso(total)}</span>
-              <span className="kpi-total-label">total expenses</span>
-            </div>
-            {store.budget ? (
-              <div className={`xp-left ${budgetState}`}>
-                <strong>{peso(Math.abs(store.budget - total))}</strong>
-                <span>{budgetState === 'over' ? 'over budget' : 'left this month'}</span>
-              </div>
-            ) : null}
-          </div>
-          {store.ready ? (
-            <button type="button" className={`xp-budget ${budgetState}`}
-              onClick={() => open('budget', { id: 'budget', amount: store.budget ?? undefined })}>
-              {store.budget ? (
-                <>
-                  {budgetState === 'ok' ? null : <Icon name="warning" size={14} />}
-                  <span>
-                    {budgetState === 'over' ? `Over budget by ${peso(total - store.budget)}`
-                      : `${Math.round(used * 100)}% of ${peso(store.budget)} budget`}
-                  </span>
-                  <i style={{ '--w': `${Math.min(100, used * 100)}%` }} />
-                </>
-              ) : <span>+ Set monthly budget</span>}
-            </button>
-          ) : null}
-          {breakdown.length ? <BreakdownBars rows={breakdown} total={total} /> : null}
-
-          {personal.length ? (
-            <>
-              {/* A swipe down opens and up closes; a plain tap (or keyboard) toggles. */}
-              <button type="button" className="xp-grip" aria-expanded={showPersonal}
-                aria-label={showPersonal ? 'Hide personal expenses' : 'Show personal expenses'}
-                onPointerDown={(event) => { gripY.current = { y: event.clientY, swiped: false }; }}
-                onPointerUp={(event) => {
-                  const moved = event.clientY - (gripY.current?.y ?? event.clientY);
-                  if (Math.abs(moved) > 12) {
-                    gripY.current.swiped = true;
-                    setShowPersonal(moved > 0);
-                  }
-                }}
-                onClick={() => {
-                  if (!gripY.current?.swiped) setShowPersonal((on) => !on);
-                  gripY.current = null;
-                }}>
-                <span />
-              </button>
-              {showPersonal ? (
-                <div className="xp-personal">
-                  {personal.map((owner) => (
-                    <button key={owner.id} type="button" className="xp-person" data-owner={owner.id} onClick={() => setPersonOpen(owner.id)}>
-                      <span className="muted">{owner.name}</span>
-                      <strong>{peso(owner.total)}</strong>
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </>
-          ) : null}
-        </section>
 
         <Section title="Goals" total={`${peso(sum(goal, 'current'))} / ${peso(sum(goal, 'target'))}`} onAdd={() => open('goal')}>
           <div className="xp-cards">
@@ -246,11 +260,11 @@ export default function Expenses() {
               <>
                 <span className="kpi-total-value">{peso(owner.total)}</span>
                 {owner.breakdown.length ? <BreakdownBars rows={owner.breakdown} total={owner.total} /> : <p className="muted">Nothing due.</p>}
-                <label className="field-label">Cards</label>
+                <label className="field-label">Counted here</label>
                 <ul className="stack-list compact">
-                  {owner.cards.map((row) => (
+                  {[...owner.cards, ...owner.others].map((row) => (
                     <li key={row.id}>
-                      <span>{[BANKS[row.bank]?.name, row.name, CARD_TYPES[row.network]?.name].filter(Boolean).join(' ')}</span>
+                      <span>{row.kind === 'card' ? [BANKS[row.bank]?.name, row.name, CARD_TYPES[row.network]?.name].filter(Boolean).join(' ') : row.name}</span>
                       <span>{peso(row.amount)}</span>
                     </li>
                   ))}

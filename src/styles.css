@@ -1593,6 +1593,12 @@ table.log .sum {
   gap: 10px;
 }
 
+/* The dashboard stays put above the sections, which scroll beneath it. */
+.xp-dash-fixed {
+  flex: 0 0 auto;
+  padding: 10px 12px 0;
+}
+
 .xp-dash {
   background: linear-gradient(135deg, var(--dash-from), var(--dash-to));
   flex-direction: column;

@@ -39,6 +39,7 @@ export default function ExpenseSheet({ open, kind, item, onClose, onSave, onDele
   const named = kind === 'goal' || kind === 'debit' || kind === 'bill';
   const paidFrom = kind === 'debit' || kind === 'bill';
   const isBudget = kind === 'budget';
+  const owned = ['card', 'bill', 'debit'].includes(kind);
   const showName = named || kind === 'card' || kind === 'balance';
   const optionalName = { card: ['Card name (optional)', 'e.g. Signature'], balance: ['Account name (optional)', 'e.g. Savings, Don'] }[kind];
   const amountKey = kind === 'goal' ? 'current' : 'amount';
@@ -56,7 +57,8 @@ export default function ExpenseSheet({ open, kind, item, onClose, onSave, onDele
     const data = isBudget ? { amount: num(draft.amount) } : { bank: draft.bank ?? null, [amountKey]: num(draft[amountKey]) };
     if (showName) data.name = (draft.name ?? '').trim();
     if (kind === 'goal') data.target = num(draft.target);
-    if (kind === 'card') Object.assign(data, { network: draft.network, due: draft.due, owner: draft.owner ?? null });
+    if (kind === 'card') Object.assign(data, { network: draft.network, due: draft.due });
+    if (owned) data.owner = draft.owner ?? null;
     if (kind === 'debit') data.category = draft.category ?? 'Others';
     if (kind === 'bill') Object.assign(data, { day: num(draft.day), category: draft.category ?? 'Utilities', biller: draft.biller ?? null });
     onSave(data);
@@ -146,7 +148,7 @@ export default function ExpenseSheet({ open, kind, item, onClose, onSave, onDele
         ))}
       </div>}
 
-      {kind === 'card' ? (
+      {owned ? (
         <>
           <label className="field-label">Used for</label>
           <div className="chip-wrap">
@@ -155,6 +157,11 @@ export default function ExpenseSheet({ open, kind, item, onClose, onSave, onDele
                 active={(draft.owner ?? null) === owner.id} onClick={() => patch({ owner: owner.id })} />
             ))}
           </div>
+        </>
+      ) : null}
+
+      {kind === 'card' ? (
+        <>
           <label className="field-label">Card type</label>
           <div className="chip-wrap">
             {DEFAULTS.cardTypes.map((type) => (
