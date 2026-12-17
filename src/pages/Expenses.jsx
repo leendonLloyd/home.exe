@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ExpenseSheet from '../components/ExpenseSheet';
 import ScanSheet from '../components/ScanSheet';
 import Icon from '../components/Icon';
+import Sheet from '../components/Sheet';
 import DEFAULTS from '../data/expenseDefaults.json';
 import { useExpensesStore } from '../lib/expensesCloud';
 
@@ -17,7 +18,6 @@ const BUDGET_WARN_AT = 0.8;
 const cardArt = (item) => DEFAULTS.cards.find((seed) => seed.bank === item.bank && seed.network === item.network
   && seed.name.toLowerCase() === (item.name ?? '').trim().toLowerCase())?.art ?? BANKS[item.bank]?.art;
 const BILLERS = Object.fromEntries(DEFAULTS.billers.map((biller) => [biller.id, biller]));
-const OWNERS = Object.fromEntries(DEFAULTS.owners.map((owner) => [owner.id, owner.name]));
 const CARD_TYPES = Object.fromEntries(DEFAULTS.cardTypes.map((type) => [type.id, type]));
 
 // A card's breakdown by category; whatever its breakdown doesn't cover counts as "Credit cards".
@@ -47,16 +47,6 @@ function BreakdownBars({ rows, total }) {
   );
 }
 
-function Pill({ option }) {
-  if (!option) return null;
-  return (
-    <span className="xp-pill">
-      <img className="xp-logo" src={option.logo} alt="" />
-      {option.name}
-    </span>
-  );
-}
-
 function Section({ title, total, onAdd, children }) {
   return (
     <section className="xp-sec">
@@ -75,7 +65,9 @@ export default function Expenses() {
   const { goal, card, bill, debit, balance } = store.byKind;
   const [editing, setEditing] = useState(null);
   const [scanning, setScanning] = useState(false);
-  const [expanded, setExpanded] = useState({});
+  const [showPersonal, setShowPersonal] = useState(false);
+  const [personOpen, setPersonOpen] = useState(null);
+  const gripY = useRef(null);
 
   // Cards marked personal stay out of the shared dashboard, totals and budget.
   const shared = useMemo(() => card.filter((row) => !row.owner), [card]);
@@ -89,15 +81,16 @@ export default function Expenses() {
   const used = store.budget ? total / store.budget : 0;
   const budgetState = used >= 1 ? 'over' : used >= BUDGET_WARN_AT ? 'near' : 'ok';
   const open = (kind, item = null) => setEditing({ kind, item });
-  const tile = (kind, item, lines, network) => {
-    const [whole, cents] = peso(item.amount).split('.');
+  const tile = (kind, item, lines, network, progress) => {
+    const [whole, cents] = peso(item[kind === 'goal' ? 'current' : 'amount']).split('.');
     const bank = BANKS[item.bank];
     const art = kind === 'card' ? cardArt(item) : null;
     return (
-      <button key={item.id} type="button" className={art ? 'xp-card xp-art' : 'xp-card'} data-owner={item.owner || undefined}
+      <button key={item.id} type="button" className={`xp-card${art ? ' xp-art' : ''}${progress == null ? '' : ' xp-goal'}`} data-owner={item.owner || undefined}
         data-ink={art?.ink} data-texture={art?.texture}
         style={art ? { '--art-from': art.from, '--art-to': art.to, '--art-accent': art.accent } : undefined} onClick={() => open(kind, item)}>
         <span className="xp-card-main">
+          {kind === 'goal' ? <span className="xp-goal-name">{item.name}</span> : null}
           <strong>{whole}<small>{cents ? `.${cents}` : ''}</small></strong>
           {lines.map((line) => <span key={line} className="muted">{line}</span>)}
         </span>
@@ -107,6 +100,7 @@ export default function Expenses() {
           {!bank && (kind === 'debit' || kind === 'bill') ? <span className="xp-pill xp-cash" title="Cash"><Icon name="cash" size={14} /></span> : null}
           {network ? <img className="xp-net" src={network.logo} alt={network.name} /> : null}
         </span>
+        {progress == null ? null : <i className="xp-bar" style={{ '--w': `${Math.min(100, progress * 100)}%` }} />}
       </button>
     );
   };
@@ -114,7 +108,6 @@ export default function Expenses() {
   const addTile = (kind, list) => store.ready && (list.length === 0 || list.length % 3) ? (
     <button type="button" className="xp-card xp-add" onClick={() => open(kind)}>+ Add</button>
   ) : null;
-  const empty = (list, text) => (list.length === 0 && store.ready ? <p className="muted small">{text}</p> : null);
 
   return (
     <div className="screen">
@@ -163,46 +156,51 @@ export default function Expenses() {
             </button>
           ) : null}
           {breakdown.length ? <BreakdownBars rows={breakdown} total={total} /> : null}
+
+          {personal.length ? (
+            <>
+              {/* A swipe down opens and up closes; a plain tap (or keyboard) toggles. */}
+              <button type="button" className="xp-grip" aria-expanded={showPersonal}
+                aria-label={showPersonal ? 'Hide personal expenses' : 'Show personal expenses'}
+                onPointerDown={(event) => { gripY.current = { y: event.clientY, swiped: false }; }}
+                onPointerUp={(event) => {
+                  const moved = event.clientY - (gripY.current?.y ?? event.clientY);
+                  if (Math.abs(moved) > 12) {
+                    gripY.current.swiped = true;
+                    setShowPersonal(moved > 0);
+                  }
+                }}
+                onClick={() => {
+                  if (!gripY.current?.swiped) setShowPersonal((on) => !on);
+                  gripY.current = null;
+                }}>
+                <span />
+              </button>
+              {showPersonal ? (
+                <div className="xp-personal">
+                  {personal.map((owner) => (
+                    <button key={owner.id} type="button" className="xp-person" data-owner={owner.id} onClick={() => setPersonOpen(owner.id)}>
+                      <span className="muted">{owner.name}</span>
+                      <strong>{peso(owner.total)}</strong>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </>
+          ) : null}
         </section>
 
-        {personal.length ? (
-          <section className="xp-personal" aria-label="Personal cards">
-            {personal.map((owner) => (
-              <button key={owner.id} type="button" className="xp-person" data-owner={owner.id} aria-expanded={Boolean(expanded[owner.id])}
-                onClick={() => setExpanded((prev) => ({ ...prev, [owner.id]: !prev[owner.id] }))}>
-                <span className="xp-person-head">
-                  <span className="muted">{owner.name} · personal</span>
-                  <span className="xp-chevron" aria-hidden="true">{expanded[owner.id] ? '▴' : '▾'}</span>
-                </span>
-                <strong>{peso(owner.total)}</strong>
-                {expanded[owner.id] ? (
-                  owner.breakdown.length ? <BreakdownBars rows={owner.breakdown} total={owner.total} /> : <span className="muted small">Nothing due.</span>
-                ) : null}
-              </button>
-            ))}
-          </section>
-        ) : null}
-
         <Section title="Goals" total={`${peso(sum(goal, 'current'))} / ${peso(sum(goal, 'target'))}`} onAdd={() => open('goal')}>
-          <ul className="stack-list compact xp-list">
-            {goal.map((item) => (
-              <li key={item.id} onClick={() => open('goal', item)} className="xp-goal">
-                <div className="xp-row-text">
-                  <span className="xp-row-name">{item.name}</span>
-                  <span className="xp-pills"><Pill option={BANKS[item.bank]} /></span>
-                </div>
-                <strong>{peso(item.current)} <span className="muted">/ {peso(item.target)}</span></strong>
-                <i className="xp-bar" style={{ '--w': `${Math.min(100, (item.current / item.target) * 100)}%` }} />
-              </li>
-            ))}
-          </ul>
-          {empty(goal, 'No goals yet.')}
+          <div className="xp-cards">
+            {goal.map((item) => tile('goal', item, [`of ${peso(item.target)}`], null, item.current / item.target))}
+            {addTile('goal', goal)}
+          </div>
         </Section>
 
         <Section title="Credit cards" total={peso(sum(card))} onAdd={() => open('card')}>
           <div className="xp-cards">
             {[...card].sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'))
-              .map((item) => tile('card', item, [[item.name, OWNERS[item.owner]].filter(Boolean).join(' · '), dueLabel(item.due)].filter(Boolean), CARD_TYPES[item.network]))}
+              .map((item) => tile('card', item, [item.name, dueLabel(item.due)].filter(Boolean), CARD_TYPES[item.network]))}
             {addTile('card', card)}
           </div>
         </Section>
@@ -229,6 +227,29 @@ export default function Expenses() {
           </div>
         </Section>
       </main>
+
+      {(() => {
+        const owner = personal.find((row) => row.id === personOpen);
+        return (
+          <Sheet centered open={Boolean(owner)} title={owner ? `${owner.name} · personal` : ''} onClose={() => setPersonOpen(null)}>
+            {owner ? (
+              <>
+                <span className="kpi-total-value">{peso(owner.total)}</span>
+                {owner.breakdown.length ? <BreakdownBars rows={owner.breakdown} total={owner.total} /> : <p className="muted">Nothing due.</p>}
+                <label className="field-label">Cards</label>
+                <ul className="stack-list compact">
+                  {owner.cards.map((row) => (
+                    <li key={row.id}>
+                      <span>{[BANKS[row.bank]?.name, row.name, CARD_TYPES[row.network]?.name].filter(Boolean).join(' ')}</span>
+                      <span>{peso(row.amount)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+          </Sheet>
+        );
+      })()}
 
       <ScanSheet
         open={scanning}

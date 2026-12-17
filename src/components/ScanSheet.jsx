@@ -64,6 +64,7 @@ export default function ScanSheet({ open, cards, onClose, onApply }) {
   return (
     <Sheet
       centered
+      tall
       open={open}
       title="Scan SOA"
       onClose={onClose}

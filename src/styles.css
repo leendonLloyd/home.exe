@@ -614,9 +614,12 @@ p {
 .sheet.centered {
   max-width: 560px;
   max-height: 86dvh;
-  min-height: min(560px, 86dvh);
   border-radius: 18px;
   animation: pop 0.18s ease-out;
+}
+
+.sheet.centered.tall {
+  min-height: min(560px, 86dvh);
 }
 
 .sheet.centered .sheet-head {
@@ -1710,40 +1713,23 @@ table.log .sum {
   font-size: 15px;
 }
 
-.xp-list > li {
-  background: var(--surface);
-  cursor: pointer;
-}
-
-.xp-goal {
+.xp-card.xp-goal {
   flex-wrap: wrap;
-  row-gap: 4px;
+  row-gap: 5px;
+  padding-right: 6px;
 }
 
 .xp-bar {
   flex: 1 0 100%;
 }
 
-.xp-row-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.xp-row-name {
-  font-weight: 600;
+.xp-goal-name {
+  color: var(--heading);
+  font-size: 13px;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.xp-pills {
-  display: flex;
-  gap: 4px;
-  min-width: 0;
-  overflow: hidden;
 }
 
 .xp-pill {
@@ -2022,45 +2008,64 @@ table.log .sum {
   font-size: 11px;
 }
 
+.xp-grip {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin: -2px 0 -4px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.xp-grip span {
+  width: 56px;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+  transition: background 0.2s, width 0.2s;
+}
+
+.xp-grip:hover span,
+.xp-grip[aria-expanded='true'] span {
+  width: 64px;
+  background: var(--accent);
+}
+
 .xp-personal {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
   gap: 6px;
+  animation: rise 0.18s ease-out;
 }
 
 .xp-person {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 8px 10px;
+  gap: 2px;
+  padding: 7px 10px;
   border-radius: 12px;
   border: 1px solid var(--line);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
-.xp-person-head {
-  display: flex;
-  justify-content: space-between;
+.xp-person .muted {
   font-size: 11px;
 }
 
-.xp-person > strong {
-  font-size: 17px;
+.xp-person strong {
+  font-size: 16px;
 }
 
-.xp-person .xp-break-row {
-  grid-template-columns: minmax(0, 1fr) 64px;
-  font-size: 11px;
-}
-
-.xp-person .xp-break-row i {
-  grid-column: 1 / -1;
-  grid-row: 2;
+.xp-person[data-owner] .muted {
+  color: var(--owner);
+  font-weight: 600;
 }
 
 .xp-card[data-owner],
@@ -2077,9 +2082,10 @@ table.log .sum {
   --owner: var(--owner-shy);
 }
 
-.xp-person[data-owner] .xp-person-head .muted {
-  color: var(--owner);
-  font-weight: 600;
+@media (prefers-reduced-motion: reduce) {
+  .xp-grip span {
+    transition: none;
+  }
 }
 
 .xp-card.xp-art {
@@ -2151,4 +2157,23 @@ table.log .sum {
 .xp-card .xp-pill.xp-biller {
   border-color: transparent;
   background: #fff;
+}
+
+/* Bigger logos on credit cards, sized to fit inside the card's existing height. */
+.xp-card.xp-art {
+  gap: 2px;
+}
+
+.xp-card.xp-art .xp-card-side {
+  gap: 4px;
+}
+
+.xp-card.xp-art .xp-logo {
+  width: 19px;
+  height: 19px;
+}
+
+.xp-card.xp-art .xp-net {
+  height: 15px;
+  max-width: 27px;
 }
