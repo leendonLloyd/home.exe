@@ -71,7 +71,7 @@ export default function Expenses() {
   const { goal, card, bill, debit, balance, log, payment } = store.byKind;
   const [editing, setEditing] = useState(null);
   const [scanning, setScanning] = useState(false);
-  const [showPersonal, setShowPersonal] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
   const [personOpen, setPersonOpen] = useState(null);
   const gripY = useRef(null);
 
@@ -185,28 +185,10 @@ export default function Expenses() {
                 ) : <span>+ Set monthly budget</span>}
               </button>
             ) : null}
-            {breakdown.length ? <BreakdownBars rows={breakdown} total={total} /> : null}
-
-            {personal.length ? (
+            {breakdown.length || personal.length ? (
               <>
-                {/* A swipe down opens and up closes; a plain tap (or keyboard) toggles. */}
-                <button type="button" className="xp-grip" aria-expanded={showPersonal}
-                  aria-label={showPersonal ? 'Hide personal expenses' : 'Show personal expenses'}
-                  onPointerDown={(event) => { gripY.current = { y: event.clientY, swiped: false }; }}
-                  onPointerUp={(event) => {
-                    const moved = event.clientY - (gripY.current?.y ?? event.clientY);
-                    if (Math.abs(moved) > 12) {
-                      gripY.current.swiped = true;
-                      setShowPersonal(moved > 0);
-                    }
-                  }}
-                  onClick={() => {
-                    if (!gripY.current?.swiped) setShowPersonal((on) => !on);
-                    gripY.current = null;
-                  }}>
-                  <span />
-                </button>
-                {showPersonal ? (
+                {showDetails && breakdown.length ? <BreakdownBars rows={breakdown} total={total} /> : null}
+                {showDetails && personal.length ? (
                   <div className="xp-personal">
                     {personal.map((owner) => (
                       <button key={owner.id} type="button" className="xp-person" data-owner={owner.id} onClick={() => setPersonOpen(owner.id)}>
@@ -216,6 +198,23 @@ export default function Expenses() {
                     ))}
                   </div>
                 ) : null}
+                {/* A swipe down opens and up closes; a plain tap (or keyboard) toggles. */}
+                <button type="button" className="xp-grip" aria-expanded={showDetails}
+                  aria-label={showDetails ? 'Hide breakdown and personal expenses' : 'Show breakdown and personal expenses'}
+                  onPointerDown={(event) => { gripY.current = { y: event.clientY, swiped: false }; }}
+                  onPointerUp={(event) => {
+                    const moved = event.clientY - (gripY.current?.y ?? event.clientY);
+                    if (Math.abs(moved) > 12) {
+                      gripY.current.swiped = true;
+                      setShowDetails(moved > 0);
+                    }
+                  }}
+                  onClick={() => {
+                    if (!gripY.current?.swiped) setShowDetails((on) => !on);
+                    gripY.current = null;
+                  }}>
+                  <span />
+                </button>
               </>
             ) : null}
           </section>
@@ -274,12 +273,12 @@ export default function Expenses() {
               const used = card.find((row) => row.id === item.card);
               return (
                 <li key={item.id}>
-                  <button type="button" onClick={() => open('log', item)}>
+                  <button type="button" data-owner={item.owner || undefined} onClick={() => open('log', item)}>
                     <span className="xp-log-date">{new Date(item.at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })}</span>
                     <span className="xp-log-name">{item.name}</span>
                     <strong>{peso(item.amount)}</strong>
                     <span className="muted">
-                      {item.category} · {used ? [BANKS[used.bank]?.name, used.name, CARD_TYPES[used.network]?.name].filter(Boolean).join(' ') : item.card ? 'Removed card' : 'Cash'}
+                      {[item.category, DEFAULTS.owners.find((owner) => owner.id === item.owner)?.name].filter(Boolean).join(' · ')} · {used ? [BANKS[used.bank]?.name, used.name, CARD_TYPES[used.network]?.name].filter(Boolean).join(' ') : item.card ? 'Removed card' : 'Cash'}
                     </span>
                   </button>
                 </li>

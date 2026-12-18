@@ -2306,3 +2306,11 @@ table.log .sum {
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
+
+.xp-log button[data-owner] {
+  box-shadow: inset 3px 0 0 var(--owner);
+}
+
+.xp-log button[data-owner] .muted {
+  color: color-mix(in srgb, var(--owner) 70%, var(--muted));
+}

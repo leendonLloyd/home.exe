@@ -3,6 +3,12 @@ import DEFAULTS from '../data/expenseDefaults.json';
 import Icon from './Icon';
 import Sheet from './Sheet';
 
+// Local yyyy-mm-dd, which <input type="date"> needs; toISOString would shift the day across UTC.
+const dayOf = (at) => {
+  const date = new Date(at);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
+
 const TITLES = { goal: 'goal', card: 'credit card bill', bill: 'monthly bill', debit: 'debit / cash expense', balance: 'bank balance', log: 'purchase' };
 
 export function LogoChip({ option, active, onClick }) {
@@ -46,7 +52,7 @@ export default function ExpenseSheet({ open, kind, item, cards = [], paid = 0, o
   const isLog = kind === 'log';
   const paidFrom = kind === 'debit' || kind === 'bill';
   const isBudget = kind === 'budget';
-  const owned = ['card', 'bill', 'debit'].includes(kind);
+  const owned = ['card', 'bill', 'debit', 'log'].includes(kind);
   const showName = named || kind === 'card' || kind === 'balance';
   const optionalName = { card: ['Card name (optional)', 'e.g. Signature'], balance: ['Account name (optional)', 'e.g. Savings, Don'] }[kind];
   const amountKey = kind === 'goal' ? 'current' : 'amount';
@@ -67,7 +73,11 @@ export default function ExpenseSheet({ open, kind, item, cards = [], paid = 0, o
     if (kind === 'card') Object.assign(data, { network: draft.network, due: draft.due });
     if (owned) data.owner = draft.owner ?? null;
     if (kind === 'debit') data.category = draft.category ?? 'Others';
-    if (isLog) Object.assign(data, { category: draft.category ?? 'Groceries', card: draft.card ?? null, at: draft.at ?? Date.now() });
+    if (isLog) {
+      const at = draft.at ?? Date.now();
+      // Keep the logged time when the day is unchanged; a picked day is stored at noon so no timezone moves it.
+      Object.assign(data, { category: draft.category ?? 'Groceries', card: draft.card ?? null, at: draft.day && draft.day !== dayOf(at) ? new Date(`${draft.day}T12:00`).getTime() : at });
+    }
     if (kind === 'bill') Object.assign(data, { day: num(draft.day), category: draft.category ?? 'Utilities', biller: draft.biller ?? null });
     onSave(data);
     onClose();
@@ -169,6 +179,9 @@ export default function ExpenseSheet({ open, kind, item, cards = [], paid = 0, o
 
       {isLog ? (
         <>
+          <label className="field-label" htmlFor="xp-log-day">Date</label>
+          <input id="xp-log-day" type="date" max={dayOf(Date.now())} value={draft.day ?? dayOf(draft.at ?? Date.now())}
+            onChange={(event) => patch({ day: event.target.value })} />
           <label className="field-label">Paid with</label>
           <div className="chip-wrap">
             <LogoChip option={{ name: 'Cash', icon: 'cash' }} active={!draft.card} onClick={() => patch({ card: null })} />
