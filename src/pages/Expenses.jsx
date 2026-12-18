@@ -13,7 +13,9 @@ const BANKS = Object.fromEntries(DEFAULTS.banks.map((bank) => [bank.id, bank]));
 // Parsed as local midnight: a bare yyyy-mm-dd string would be read as UTC and can show the day before.
 const dueLabel = (due) => (due ? `Due ${new Date(`${due}T00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })}` : 'No due date');
 const ordinal = (day) => `${day}${[1, 21, 31].includes(day) ? 'st' : [2, 22].includes(day) ? 'nd' : [3, 23].includes(day) ? 'rd' : 'th'}`;
-const BUDGET_WARN_AT = 0.8;
+// Amber from 70% of the budget, red from 90%.
+const BUDGET_WARN_AT = 0.7;
+const BUDGET_ALERT_AT = 0.9;
 const monthKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 // A card is paid per statement (its due date); a bill per calendar month. A new SOA or month starts unpaid again.
 const periodOf = (item) => (item.kind === 'card' ? item.due ?? 'none' : monthKey(new Date()));
@@ -111,7 +113,7 @@ export default function Expenses() {
     if (store.ready) localStorage.setItem('home.exe:expenses-summary', JSON.stringify({ saved, inBanks }));
   }, [store.ready, saved, inBanks]);
   const used = store.budget ? total / store.budget : 0;
-  const budgetState = used >= 1 ? 'over' : used >= BUDGET_WARN_AT ? 'near' : 'ok';
+  const budgetState = used >= 1 ? 'over' : used >= BUDGET_ALERT_AT ? 'high' : used >= BUDGET_WARN_AT ? 'near' : 'ok';
   const open = (kind, item = null) => setEditing({ kind, item });
   const tile = (kind, item, lines, network, progress) => {
     const [whole, cents] = peso(item[kind === 'goal' ? 'current' : 'amount']).split('.');

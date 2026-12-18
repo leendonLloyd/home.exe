@@ -1649,6 +1649,7 @@ table.log .sum {
   font-weight: 600;
 }
 
+.xp-budget.high,
 .xp-budget.over {
   --c: var(--danger);
   color: var(--danger);
@@ -2202,6 +2203,7 @@ table.log .sum {
   color: var(--warm);
 }
 
+.xp-left.high strong,
 .xp-left.over strong {
   color: var(--danger);
 }
