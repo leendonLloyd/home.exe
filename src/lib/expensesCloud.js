@@ -13,6 +13,10 @@ const SEEDS = {
     ...DEFAULTS.goals.map((goal) => [`goal-${goal.id}`, { kind: 'goal', name: goal.name, target: goal.target, current: 0, bank: null }]),
     ...DEFAULTS.balances.map((bank) => [`balance-${bank}`, { kind: 'balance', bank, amount: 0 }]),
   ],
+  [`meta-seeded-gifts-${DEFAULTS.gifts.list}`]: () => DEFAULTS.gifts.items.map((gift, index) => [
+    `gift-${DEFAULTS.gifts.list}-${String(index + 1).padStart(2, '0')}`,
+    { kind: 'gift', list: DEFAULTS.gifts.list, order: index + 1, budget: null, cost: null, bought: false, ...gift },
+  ]),
   'meta-seeded-cards': () => DEFAULTS.cards.map(({ id, ...card }) => [`card-${id}`, { kind: 'card', ...card, amount: 0, due: null }]),
 };
 
@@ -32,7 +36,7 @@ export const useExpensesStore = () => {
   }, [docs, report]);
 
   const byKind = useMemo(() => {
-    const out = { goal: [], card: [], bill: [], debit: [], balance: [], log: [], payment: [] };
+    const out = { goal: [], card: [], bill: [], debit: [], balance: [], log: [], payment: [], gift: [] };
     Object.entries(docs ?? {}).forEach(([id, value]) => out[value.kind]?.push({ ...value, id }));
     return out;
   }, [docs]);

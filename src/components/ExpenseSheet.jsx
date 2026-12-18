@@ -9,7 +9,7 @@ const dayOf = (at) => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 };
 
-const TITLES = { goal: 'goal', card: 'credit card bill', bill: 'monthly bill', debit: 'debit / cash expense', balance: 'bank balance', log: 'purchase' };
+const TITLES = { goal: 'goal', card: 'credit card bill', bill: 'monthly bill', debit: 'debit / cash expense', balance: 'bank balance', log: 'purchase', gift: 'gift' };
 
 export function LogoChip({ option, active, onClick }) {
   return (
@@ -47,9 +47,11 @@ export default function ExpenseSheet({ open, kind, item, cards = [], paid = 0, o
   const patch = (partial) => setDraft((prev) => ({ ...prev, ...partial }));
   const num = (value) => (value === '' || value == null ? NaN : Number(value));
 
-  const banks = kind === 'card' ? DEFAULTS.banks.filter((bank) => bank.credit) : DEFAULTS.banks;
-  const named = kind === 'goal' || kind === 'debit' || kind === 'bill' || kind === 'log';
+  // goalOnly entries (Pag-IBIG MP2) hold savings, so they appear only as a goal's home.
+  const banks = DEFAULTS.banks.filter((bank) => (kind === 'card' ? bank.credit : kind === 'goal' || !bank.goalOnly));
+  const named = kind === 'goal' || kind === 'debit' || kind === 'bill' || kind === 'log' || kind === 'gift';
   const isLog = kind === 'log';
+  const isGift = kind === 'gift';
   const paidFrom = kind === 'debit' || kind === 'bill';
   const isBudget = kind === 'budget';
   const owned = ['card', 'bill', 'debit', 'log'].includes(kind);
@@ -57,8 +59,9 @@ export default function ExpenseSheet({ open, kind, item, cards = [], paid = 0, o
   const optionalName = { card: ['Card name (optional)', 'e.g. Signature'], balance: ['Account name (optional)', 'e.g. Savings, Don'] }[kind];
   const amountKey = kind === 'goal' ? 'current' : 'amount';
 
+  const optionalAmount = (value) => value === '' || value == null || num(value) >= 0;
   const valid =
-    (isBudget ? num(draft.amount) > 0 : num(draft[amountKey]) >= 0) &&
+    (isGift ? optionalAmount(draft.budget) && optionalAmount(draft.cost) : isBudget ? num(draft.amount) > 0 : num(draft[amountKey]) >= 0) &&
     (!named || Boolean(draft.name?.trim())) &&
     (kind !== 'goal' || num(draft.target) > 0) &&
     (kind !== 'card' || Boolean(draft.bank && draft.network && draft.due)) &&
@@ -67,6 +70,12 @@ export default function ExpenseSheet({ open, kind, item, cards = [], paid = 0, o
 
   const submit = () => {
     if (!valid) return;
+    if (isGift) {
+      const optional = (value) => (value === '' || value == null ? null : num(value));
+      onSave({ name: draft.name.trim(), budget: optional(draft.budget), cost: optional(draft.cost), bought: Boolean(draft.bought) });
+      onClose();
+      return;
+    }
     const data = isBudget || isLog ? { amount: num(draft.amount) } : { bank: draft.bank ?? null, [amountKey]: num(draft[amountKey]) };
     if (showName) data.name = (draft.name ?? '').trim();
     if (kind === 'goal') data.target = num(draft.target);
@@ -118,7 +127,7 @@ export default function ExpenseSheet({ open, kind, item, cards = [], paid = 0, o
           </div>
           <div className="chip-wrap">
             <LogoChip option={{ name: 'Cash', icon: 'cash' }} active={!pay.from} onClick={() => setPay((prev) => ({ ...prev, from: null }))} />
-            {DEFAULTS.banks.map((bank) => (
+            {DEFAULTS.banks.filter((bank) => !bank.goalOnly).map((bank) => (
               <LogoChip key={bank.id} option={bank} active={pay.from === bank.id} onClick={() => setPay((prev) => ({ ...prev, from: bank.id }))} />
             ))}
           </div>
@@ -144,8 +153,19 @@ export default function ExpenseSheet({ open, kind, item, cards = [], paid = 0, o
         </>
       ) : null}
 
-      <Amount id="xp-amount" label={kind === 'goal' ? 'Current fund (₱)' : isBudget ? 'Monthly budget (₱)' : 'Amount (₱)'} value={draft[amountKey] ?? ''}
-        onChange={(value) => patch({ [amountKey]: value })} />
+      {isGift ? (
+        <>
+          <Amount id="xp-gift-budget" label="Budget (₱, optional)" value={draft.budget ?? ''} onChange={(value) => patch({ budget: value })} />
+          <Amount id="xp-gift-cost" label="Actual cost (₱, optional)" value={draft.cost ?? ''} onChange={(value) => patch({ cost: value })} />
+          <label className="check-row">
+            <input type="checkbox" checked={Boolean(draft.bought)} onChange={(event) => patch({ bought: event.target.checked })} />
+            Bought
+          </label>
+        </>
+      ) : (
+        <Amount id="xp-amount" label={kind === 'goal' ? 'Current fund (₱)' : isBudget ? 'Monthly budget (₱)' : 'Amount (₱)'} value={draft[amountKey] ?? ''}
+          onChange={(value) => patch({ [amountKey]: value })} />
+      )}
 
       {kind === 'card' ? (
         <>
@@ -197,8 +217,8 @@ export default function ExpenseSheet({ open, kind, item, cards = [], paid = 0, o
         </>
       ) : null}
 
-      {isBudget || isLog ? null : <label className="field-label">{paidFrom ? 'Paid from' : kind === 'goal' ? 'Bank (optional)' : 'Bank'}</label>}
-      {isBudget || isLog ? null : <div className="chip-wrap">
+      {isBudget || isLog || isGift ? null : <label className="field-label">{paidFrom ? 'Paid from' : kind === 'goal' ? 'Bank (optional)' : 'Bank'}</label>}
+      {isBudget || isLog || isGift ? null : <div className="chip-wrap">
         {paidFrom ? (
           <LogoChip option={{ name: 'Cash', icon: 'cash' }} active={!draft.bank} onClick={() => patch({ bank: null })} />
         ) : null}

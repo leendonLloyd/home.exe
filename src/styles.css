@@ -2314,3 +2314,54 @@ table.log .sum {
 .xp-log button[data-owner] .muted {
   color: color-mix(in srgb, var(--owner) 70%, var(--muted));
 }
+
+.xp-gifts li {
+  display: flex;
+  align-items: center;
+  padding-left: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.xp-gifts li:last-child {
+  border-bottom: 0;
+}
+
+.xp-gifts input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  accent-color: var(--sage);
+}
+
+.xp-gifts button {
+  grid-template-columns: minmax(0, 1fr) auto 70px;
+  border-bottom: 0;
+}
+
+.xp-gifts button .muted {
+  grid-column: auto;
+  font-size: 12px;
+}
+
+.xp-gifts button strong {
+  grid-row: auto;
+  text-align: right;
+}
+
+.xp-gifts li.done .xp-log-name {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.check-row input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--sage);
+}
