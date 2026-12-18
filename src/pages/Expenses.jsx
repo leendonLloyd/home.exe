@@ -14,6 +14,10 @@ const BANKS = Object.fromEntries(DEFAULTS.banks.map((bank) => [bank.id, bank]));
 const dueLabel = (due) => (due ? `Due ${new Date(`${due}T00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })}` : 'No due date');
 const ordinal = (day) => `${day}${[1, 21, 31].includes(day) ? 'st' : [2, 22].includes(day) ? 'nd' : [3, 23].includes(day) ? 'rd' : 'th'}`;
 const BUDGET_WARN_AT = 0.8;
+const monthKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+// A card is paid per statement (its due date); a bill per calendar month. A new SOA or month starts unpaid again.
+const periodOf = (item) => (item.kind === 'card' ? item.due ?? 'none' : monthKey(new Date()));
+const shortDate = (at) => new Date(at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' });
 // Seeded cards carry their own colours; any other card falls back to its bank's.
 const cardArt = (item) => DEFAULTS.cards.find((seed) => seed.bank === item.bank && seed.network === item.network
   && seed.name.toLowerCase() === (item.name ?? '').trim().toLowerCase())?.art ?? BANKS[item.bank]?.art;
@@ -53,7 +57,7 @@ function Section({ title, total, onAdd, children }) {
       <header className="xp-sec-head">
         <h2>{title}</h2>
         <span className="xp-sec-total">{total}</span>
-        <button type="button" className="micro-btn" onClick={onAdd} aria-label={`Add to ${title}`}>+</button>
+        {onAdd ? <button type="button" className="micro-btn" onClick={onAdd} aria-label={`Add to ${title}`}>+</button> : null}
       </header>
       {children}
     </section>
@@ -62,7 +66,7 @@ function Section({ title, total, onAdd, children }) {
 
 export default function Expenses() {
   const store = useExpensesStore();
-  const { goal, card, bill, debit, balance } = store.byKind;
+  const { goal, card, bill, debit, balance, log, payment } = store.byKind;
   const [editing, setEditing] = useState(null);
   const [scanning, setScanning] = useState(false);
   const [showPersonal, setShowPersonal] = useState(false);
@@ -89,6 +93,16 @@ export default function Expenses() {
     })), [card, bill, debit]);
 
   const total = sum(shared.card) + sum(shared.other);
+  const paymentsFor = (item) => payment.filter((row) => row.target === item.id && row.period === periodOf(item));
+  const leftOn = (item) => Math.max(0, Math.round((item.amount - sum(paymentsFor(item))) * 100) / 100);
+  const toPay = [...shared.card, ...bill.filter((row) => !row.owner)].reduce((left, item) => left + leftOn(item), 0);
+  // Replaces the tile's due line once anything is paid this period.
+  const payLine = (item, fallback) => {
+    const paid = paymentsFor(item);
+    if (!paid.length || item.amount <= 0) return fallback;
+    return leftOn(item) > 0 ? `${peso(leftOn(item))} left` : `✓ Paid ${shortDate(Math.max(...paid.map((row) => row.at)))}`;
+  };
+  const cardName = (row) => [BANKS[row.bank]?.name, row.name, CARD_TYPES[row.network]?.name].filter(Boolean).join(' ');
   const saved = sum(goal, 'current');
   const inBanks = sum(balance);
 
@@ -105,6 +119,7 @@ export default function Expenses() {
     const art = kind === 'card' ? cardArt(item) : null;
     return (
       <button key={item.id} type="button" className={`xp-card${art ? ' xp-art' : ''}${progress == null ? '' : ' xp-goal'}`} data-owner={item.owner || undefined}
+        data-paid={(kind === 'card' || kind === 'bill') && item.amount > 0 && paymentsFor(item).length && !leftOn(item) ? '' : undefined}
         data-ink={art?.ink} data-texture={art?.texture}
         style={art ? { '--art-from': art.from, '--art-to': art.to, '--art-accent': art.accent } : undefined} onClick={() => open(kind, item)}>
         <span className="xp-card-main">
@@ -144,7 +159,7 @@ export default function Expenses() {
             <div className="xp-dash-top">
               <div>
                 <span className="kpi-total-value">{peso(total)}</span>
-                <span className="kpi-total-label">total expenses</span>
+                <span className="kpi-total-label">total expenses{toPay > 0 ? ` · ${peso(toPay)} still to pay` : ''}</span>
               </div>
               {store.budget ? (
                 <div className={`xp-left ${budgetState}`}>
@@ -223,7 +238,7 @@ export default function Expenses() {
         <Section title="Credit cards" total={peso(sum(card))} onAdd={() => open('card')}>
           <div className="xp-cards">
             {[...card].sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'))
-              .map((item) => tile('card', item, [item.name, dueLabel(item.due)].filter(Boolean), CARD_TYPES[item.network]))}
+              .map((item) => tile('card', item, [item.name, payLine(item, dueLabel(item.due))].filter(Boolean), CARD_TYPES[item.network]))}
             {addTile('card', card)}
           </div>
         </Section>
@@ -231,7 +246,7 @@ export default function Expenses() {
         <Section title="Bills" total={peso(sum(bill))} onAdd={() => open('bill')}>
           <div className="xp-cards">
             {[...bill].sort((a, b) => a.day - b.day)
-              .map((item) => tile('bill', item, [item.name, `Every ${ordinal(item.day)}`]))}
+              .map((item) => tile('bill', item, [item.name, payLine(item, `Every ${ordinal(item.day)}`)]))}
             {addTile('bill', bill)}
           </div>
         </Section>
@@ -249,6 +264,49 @@ export default function Expenses() {
               .map((item) => tile('balance', item, [item.name, BANKS[item.bank]?.name].filter(Boolean)))}
             {addTile('balance', balance)}
           </div>
+        </Section>
+        <Section title="Purchase log" total={`${peso(sum(log))} · not counted`} onAdd={() => open('log')}>
+          {/* Tracking only: these are settled through the card's SOA, so no total, breakdown or budget reads them. */}
+          <ul className="xp-log">
+            {[...log].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).map((item) => {
+              const used = card.find((row) => row.id === item.card);
+              return (
+                <li key={item.id}>
+                  <button type="button" onClick={() => open('log', item)}>
+                    <span className="xp-log-date">{new Date(item.at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })}</span>
+                    <span className="xp-log-name">{item.name}</span>
+                    <strong>{peso(item.amount)}</strong>
+                    <span className="muted">
+                      {item.category} · {used ? [BANKS[used.bank]?.name, used.name, CARD_TYPES[used.network]?.name].filter(Boolean).join(' ') : item.card ? 'Removed card' : 'Cash'}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+            {store.ready && !log.length ? <li className="muted small xp-log-empty">Log a purchase to track it before the SOA comes.</li> : null}
+          </ul>
+        </Section>
+
+        <Section title="Payments" total={`${peso(sum(payment.filter((row) => monthKey(new Date(row.at)) === monthKey(new Date()))))} this month`}>
+          <ul className="xp-log">
+            {[...payment].sort((a, b) => b.at - a.at).map((row, index, rows) => {
+              const month = monthKey(new Date(row.at));
+              return [
+                index === 0 || monthKey(new Date(rows[index - 1].at)) !== month ? (
+                  <li key={month} className="xp-log-month">{new Date(row.at).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' })}</li>
+                ) : null,
+                <li key={row.id}>
+                  <button type="button" onClick={() => window.confirm(`Remove the ${peso(row.amount)} payment for ${row.label}?`) && store.remove(row.id)}>
+                    <span className="xp-log-date">{shortDate(row.at)}</span>
+                    <span className="xp-log-name">{row.label}</span>
+                    <strong>{peso(row.amount)}</strong>
+                    <span className="muted">{row.from ? `from ${BANKS[row.from]?.name ?? row.from}` : 'Cash'}</span>
+                  </button>
+                </li>,
+              ];
+            })}
+            {store.ready && !payment.length ? <li className="muted small xp-log-empty">Open a card or bill and mark it paid to start the history.</li> : null}
+          </ul>
         </Section>
       </main>
 
@@ -286,6 +344,12 @@ export default function Expenses() {
         open={Boolean(editing)}
         kind={editing?.kind}
         item={editing?.item}
+        cards={card}
+        paid={editing?.item ? sum(paymentsFor(editing.item)) : 0}
+        onPay={({ amount, from }) => store.save('payment', null, {
+          target: editing.item.id, targetKind: editing.kind, period: periodOf(editing.item), amount, from, at: Date.now(),
+          label: editing.kind === 'card' ? cardName(editing.item) : editing.item.name,
+        })}
         onClose={() => setEditing(null)}
         onSave={(data) => store.save(editing.kind, editing.item?.id, data)}
         onDelete={() => store.remove(editing.item.id)}

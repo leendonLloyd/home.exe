@@ -2205,3 +2205,102 @@ table.log .sum {
 .xp-left.over strong {
   color: var(--danger);
 }
+
+.xp-log {
+  list-style: none;
+  margin: 0;
+  padding: 0 4px 0 0;
+  max-height: 228px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.xp-log button {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1px 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.xp-log li:last-child button {
+  border-bottom: 0;
+}
+
+.xp-log-date {
+  grid-row: span 2;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.xp-log-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xp-log button strong {
+  grid-row: span 2;
+}
+
+.xp-log button .muted {
+  grid-column: 2;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xp-log-empty {
+  padding: 10px;
+}
+
+.xp-pay {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--sage) 45%, var(--line));
+  background: color-mix(in srgb, var(--sage-soft) 45%, transparent);
+}
+
+.xp-card[data-paid] .xp-card-main > .muted:last-child {
+  color: var(--good);
+  font-weight: 700;
+}
+
+.xp-card.xp-art[data-paid] .xp-card-main > .muted:last-child {
+  color: #fff;
+  text-shadow: 0 0 6px rgb(0 0 0 / 0.35);
+}
+
+.xp-card.xp-art[data-ink='dark'][data-paid] .xp-card-main > .muted:last-child {
+  color: #1f6b3a;
+  text-shadow: none;
+}
+
+.xp-log-month {
+  position: sticky;
+  top: 0;
+  padding: 5px 10px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}

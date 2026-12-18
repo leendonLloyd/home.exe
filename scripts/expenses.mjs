@@ -9,7 +9,7 @@ const keyPath = process.env.GOOGLE_APPLICATION_CREDENTIALS ?? `${homedir()}/.con
 initializeApp({ credential: cert(JSON.parse(readFileSync(keyPath, 'utf8'))) });
 const col = getFirestore().collection('households/home/expenses');
 
-const KINDS = ['goal', 'card', 'bill', 'debit', 'balance'];
+const KINDS = ['goal', 'card', 'bill', 'debit', 'balance', 'log', 'payment'];
 const fail = (message) => { console.error(message); process.exit(1); };
 
 const parse = (json) => {

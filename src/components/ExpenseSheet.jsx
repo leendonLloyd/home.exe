@@ -3,7 +3,7 @@ import DEFAULTS from '../data/expenseDefaults.json';
 import Icon from './Icon';
 import Sheet from './Sheet';
 
-const TITLES = { goal: 'goal', card: 'credit card bill', bill: 'monthly bill', debit: 'debit / cash expense', balance: 'bank balance' };
+const TITLES = { goal: 'goal', card: 'credit card bill', bill: 'monthly bill', debit: 'debit / cash expense', balance: 'bank balance', log: 'purchase' };
 
 export function LogoChip({ option, active, onClick }) {
   return (
@@ -25,18 +25,25 @@ function Amount({ id, label, value, onChange }) {
   );
 }
 
-export default function ExpenseSheet({ open, kind, item, onClose, onSave, onDelete }) {
+export default function ExpenseSheet({ open, kind, item, cards = [], paid = 0, onClose, onSave, onDelete, onPay }) {
   const [draft, setDraft] = useState({});
+  const [pay, setPay] = useState({});
 
   useEffect(() => {
     if (open) setDraft(item ?? {});
   }, [open, item]);
+  const canPay = Boolean(item && onPay && (kind === 'card' || kind === 'bill') && item.amount > 0);
+  const remaining = canPay ? Math.max(0, Math.round((item.amount - paid) * 100) / 100) : 0;
+  useEffect(() => {
+    if (open) setPay({ amount: remaining ? String(remaining) : '', from: null });
+  }, [open, remaining]);
 
   const patch = (partial) => setDraft((prev) => ({ ...prev, ...partial }));
   const num = (value) => (value === '' || value == null ? NaN : Number(value));
 
   const banks = kind === 'card' ? DEFAULTS.banks.filter((bank) => bank.credit) : DEFAULTS.banks;
-  const named = kind === 'goal' || kind === 'debit' || kind === 'bill';
+  const named = kind === 'goal' || kind === 'debit' || kind === 'bill' || kind === 'log';
+  const isLog = kind === 'log';
   const paidFrom = kind === 'debit' || kind === 'bill';
   const isBudget = kind === 'budget';
   const owned = ['card', 'bill', 'debit'].includes(kind);
@@ -54,12 +61,13 @@ export default function ExpenseSheet({ open, kind, item, onClose, onSave, onDele
 
   const submit = () => {
     if (!valid) return;
-    const data = isBudget ? { amount: num(draft.amount) } : { bank: draft.bank ?? null, [amountKey]: num(draft[amountKey]) };
+    const data = isBudget || isLog ? { amount: num(draft.amount) } : { bank: draft.bank ?? null, [amountKey]: num(draft[amountKey]) };
     if (showName) data.name = (draft.name ?? '').trim();
     if (kind === 'goal') data.target = num(draft.target);
     if (kind === 'card') Object.assign(data, { network: draft.network, due: draft.due });
     if (owned) data.owner = draft.owner ?? null;
     if (kind === 'debit') data.category = draft.category ?? 'Others';
+    if (isLog) Object.assign(data, { category: draft.category ?? 'Groceries', card: draft.card ?? null, at: draft.at ?? Date.now() });
     if (kind === 'bill') Object.assign(data, { day: num(draft.day), category: draft.category ?? 'Utilities', biller: draft.biller ?? null });
     onSave(data);
     onClose();
@@ -85,6 +93,28 @@ export default function ExpenseSheet({ open, kind, item, onClose, onSave, onDele
         </div>
       }
     >
+      {canPay ? (
+        <div className="xp-pay">
+          <label className="field-label" htmlFor="xp-pay-amount">
+            {remaining ? `Payment · ${paid ? `₱${paid.toLocaleString('en-PH')} paid, ` : ''}₱${remaining.toLocaleString('en-PH')} left` : 'Paid in full'}
+          </label>
+          <div className="row-form">
+            <input id="xp-pay-amount" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" value={pay.amount ?? ''}
+              onChange={(event) => setPay((prev) => ({ ...prev, amount: event.target.value }))} />
+            <button type="button" className="btn primary" disabled={!(num(pay.amount) > 0)}
+              onClick={() => { onPay({ amount: num(pay.amount), from: pay.from ?? null }); onClose(); }}>
+              Mark paid
+            </button>
+          </div>
+          <div className="chip-wrap">
+            <LogoChip option={{ name: 'Cash', icon: 'cash' }} active={!pay.from} onClick={() => setPay((prev) => ({ ...prev, from: null }))} />
+            {DEFAULTS.banks.map((bank) => (
+              <LogoChip key={bank.id} option={bank} active={pay.from === bank.id} onClick={() => setPay((prev) => ({ ...prev, from: bank.id }))} />
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       {kind === 'bill' ? (
         <>
           <label className="field-label">Biller</label>
@@ -126,19 +156,36 @@ export default function ExpenseSheet({ open, kind, item, onClose, onSave, onDele
         <Amount id="xp-target" label="Goal fund (₱)" value={draft.target ?? ''} onChange={(value) => patch({ target: value })} />
       ) : null}
 
-      {paidFrom ? (
+      {paidFrom || isLog ? (
         <>
           <label className="field-label">Category</label>
           <div className="chip-wrap">
             {DEFAULTS.categories.map((name) => (
-              <LogoChip key={name} option={{ name }} active={(draft.category ?? (kind === 'bill' ? 'Utilities' : 'Others')) === name} onClick={() => patch({ category: name })} />
+              <LogoChip key={name} option={{ name }} active={(draft.category ?? (kind === 'bill' ? 'Utilities' : isLog ? 'Groceries' : 'Others')) === name} onClick={() => patch({ category: name })} />
             ))}
           </div>
         </>
       ) : null}
 
-      {isBudget ? null : <label className="field-label">{paidFrom ? 'Paid from' : kind === 'goal' ? 'Bank (optional)' : 'Bank'}</label>}
-      {isBudget ? null : <div className="chip-wrap">
+      {isLog ? (
+        <>
+          <label className="field-label">Paid with</label>
+          <div className="chip-wrap">
+            <LogoChip option={{ name: 'Cash', icon: 'cash' }} active={!draft.card} onClick={() => patch({ card: null })} />
+            {cards.map((card) => {
+              const bank = DEFAULTS.banks.find((entry) => entry.id === card.bank);
+              const network = DEFAULTS.cardTypes.find((entry) => entry.id === card.network);
+              return (
+                <LogoChip key={card.id} option={{ name: [bank?.name, card.name, network?.name].filter(Boolean).join(' '), logo: bank?.logo }}
+                  active={draft.card === card.id} onClick={() => patch({ card: card.id })} />
+              );
+            })}
+          </div>
+        </>
+      ) : null}
+
+      {isBudget || isLog ? null : <label className="field-label">{paidFrom ? 'Paid from' : kind === 'goal' ? 'Bank (optional)' : 'Bank'}</label>}
+      {isBudget || isLog ? null : <div className="chip-wrap">
         {paidFrom ? (
           <LogoChip option={{ name: 'Cash', icon: 'cash' }} active={!draft.bank} onClick={() => patch({ bank: null })} />
         ) : null}
