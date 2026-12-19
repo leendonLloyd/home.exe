@@ -9,17 +9,22 @@ const NETWORKS = Object.fromEntries(DEFAULTS.cardTypes.map((type) => [type.id, t
 const peso = (value) => `₱${value.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const cardLabel = (card) => `${BANKS[card.bank]?.name ?? ''} ${card.name ?? ''} ${NETWORKS[card.network]?.name ?? ''}`.replace(/\s+/g, ' ').trim();
 
-export default function ScanSheet({ open, cards, onClose, onApply }) {
+export default function ScanSheet({ open, cards, onClose, onApply, onStatus }) {
   const [apiKey, setApiKey] = useState(undefined);
   const [keyError, setKeyError] = useState(null);
   const [rows, setRows] = useState([]);
 
   useEffect(() => {
     if (!open) return;
-    setRows([]);
     setKeyError(null);
     loadApiKey().then(setApiKey, (err) => { setApiKey(null); setKeyError(err.message); });
   }, [open]);
+
+  // Rows live on while minimized, so the page's Scan SOA button can say when they need a look.
+  useEffect(() => {
+    onStatus?.(rows.some((row) => ['scanning', 'reading'].includes(row.status)) ? 'busy'
+      : rows.some((row) => ['ready', 'error', 'locked'].includes(row.status)) ? 'done' : null);
+  }, [rows, onStatus]);
 
   const patchRow = (id, partial) => setRows((prev) => prev.map((row) => (row.id === id ? { ...row, ...partial } : row)));
 
@@ -75,7 +80,8 @@ export default function ScanSheet({ open, cards, onClose, onApply }) {
       tall
       open={open}
       title="Scan SOA"
-      onClose={onClose}
+      onMinimize={onClose}
+      onClose={() => { setRows([]); onClose(); }}
       footer={saveable.length ? (
         <button type="button" className="btn primary block" onClick={() => saveable.forEach(saveRow)}>
           Save {saveable.length === 1 ? '1 statement' : `${saveable.length} statements`}

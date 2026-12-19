@@ -2365,3 +2365,28 @@ table.log .sum {
   height: 18px;
   accent-color: var(--sage);
 }
+
+.sheet-head .sheet-min {
+  margin-left: auto;
+  margin-right: 4px;
+}
+
+.soa-spinner.small {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-width: 2px;
+  vertical-align: -2px;
+}
+
+.scan-done {
+  animation: scan-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes scan-pulse {
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent, currentColor) 30%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-done { animation: none; }
+}

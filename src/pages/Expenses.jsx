@@ -71,6 +71,7 @@ export default function Expenses() {
   const { goal, card, bill, debit, balance, log, payment, gift } = store.byKind;
   const [editing, setEditing] = useState(null);
   const [scanning, setScanning] = useState(false);
+  const [scanStatus, setScanStatus] = useState(null);
   const [showDetails, setShowDetails] = useState(false);
   const [personOpen, setPersonOpen] = useState(null);
   const gripY = useRef(null);
@@ -153,7 +154,9 @@ export default function Expenses() {
           <p className="muted">{store.ready ? `${shared.card.length + shared.other.length} shared expenses` : 'Syncing…'}</p>
         </div>
         <Link to="/expenses/transactions" className="btn small">History</Link>
-        <button type="button" className="btn small" onClick={() => setScanning(true)} disabled={!store.ready}>Scan SOA</button>
+        <button type="button" className={`btn small${scanStatus === 'done' ? ' primary scan-done' : ''}`} onClick={() => setScanning(true)} disabled={!store.ready}>
+          {scanStatus === 'busy' ? <><span className="soa-spinner small" aria-hidden="true" /> Scanning</> : 'Scan SOA'}
+        </button>
       </header>
 
       <div className="xp-dash-fixed">
@@ -364,6 +367,7 @@ export default function Expenses() {
         cards={card}
         onClose={() => setScanning(false)}
         onApply={store.applyStatement}
+        onStatus={setScanStatus}
       />
 
       <ExpenseSheet
