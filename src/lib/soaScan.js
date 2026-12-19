@@ -49,23 +49,33 @@ export async function readStatement(apiKey, images, cards) {
   const schema = {
     type: 'object',
     additionalProperties: false,
-    required: ['cardId', 'amountDue', 'dueDate', 'transactions', 'warning'],
+    required: ['statements', 'warning'],
     properties: {
-      cardId: { type: 'string', enum: [...cardIds, 'none'] },
-      amountDue: { type: 'number' },
-      dueDate: { type: 'string', format: 'date' },
-      transactions: {
+      statements: {
         type: 'array',
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['date', 'merchant', 'amount', 'type', 'category'],
+          required: ['cardId', 'amountDue', 'dueDate', 'transactions'],
           properties: {
-            date: { type: 'string', format: 'date' },
-            merchant: { type: 'string' },
-            amount: { type: 'number' },
-            type: { type: 'string', enum: TX_TYPES },
-            category: { type: 'string', enum: DEFAULTS.categories },
+            cardId: { type: 'string', enum: [...cardIds, 'none'] },
+            amountDue: { type: 'number' },
+            dueDate: { type: 'string', format: 'date' },
+            transactions: {
+              type: 'array',
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['date', 'merchant', 'amount', 'type', 'category'],
+                properties: {
+                  date: { type: 'string', format: 'date' },
+                  merchant: { type: 'string' },
+                  amount: { type: 'number' },
+                  type: { type: 'string', enum: TX_TYPES },
+                  category: { type: 'string', enum: DEFAULTS.categories },
+                },
+              },
+            },
           },
         },
       },
@@ -78,18 +88,18 @@ export async function readStatement(apiKey, images, cards) {
 Cards on file:
 ${cardList}
 
-Give:
-- cardId: the card this statement belongs to, matched by bank, card name and network, or "none" if none of them match.
-- amountDue: the total amount due on this statement.
+One SOA can cover several cards (BPI, for one, combines a person's cards in a single statement). Give one entry in statements per card the SOA covers, in the order printed. For each:
+- cardId: the card, matched by bank, card name and network, or "none" if none of them match.
+- amountDue: the amount due for that card alone. If the SOA prints only one combined amount due, put it on the first card, 0 on the others, and say so in warning.
 - dueDate: the payment due date.
-- transactions: every transaction line on the statement, in the order listed. For each:
+- transactions: every transaction line listed under that card, in the order listed. For each:
   - date: the transaction date (use the posting date if that is the only one; infer the year from the statement period).
   - merchant: the merchant or description as printed, cleaned of reference numbers.
   - amount: always positive.
   - type: purchase, refund (a merchant credit or reversal), payment (a payment to the card), or fee (interest, finance charges, late fees, annual fees).
   - category: ${DEFAULTS.categories.join(', ')}. Use Others when unsure, and for payments and fees.
   Leave out the previous balance and summary lines; they are not transactions.
-- warning: anything the person should double-check, such as a figure you could not read clearly, or an empty string.`;
+- warning: for the whole SOA, anything the person should double-check, such as a figure you could not read clearly, or an empty string.`;
 
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
   let response;
@@ -139,41 +149,46 @@ Give:
     throw scanError('Claude\'s answer was not in the expected format.', true, seen);
   }
   const isAmount = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0;
-  if (!isAmount(raw.amountDue)) throw scanError('Claude did not return a usable amount due.', true, seen);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw.dueDate ?? '')) throw scanError('Claude did not return a usable due date.', true, seen);
-  const transactions = (raw.transactions ?? []).map((line) => {
-    if (!DEFAULTS.categories.includes(line.category) || !TX_TYPES.includes(line.type) || !isAmount(line.amount)) {
-      throw scanError('Claude returned a transaction line that does not fit.', true, seen);
-    }
+  if (!Array.isArray(raw.statements) || !raw.statements.length) throw scanError('Claude found no card statement in this file.', true, seen);
+  const statements = raw.statements.map((card) => {
+    if (!isAmount(card.amountDue)) throw scanError('Claude did not return a usable amount due.', true, seen);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(card.dueDate ?? '')) throw scanError('Claude did not return a usable due date.', true, seen);
+    const transactions = (card.transactions ?? []).map((line) => {
+      if (!DEFAULTS.categories.includes(line.category) || !TX_TYPES.includes(line.type) || !isAmount(line.amount)) {
+        throw scanError('Claude returned a transaction line that does not fit.', true, seen);
+      }
+      return {
+        date: /^\d{4}-\d{2}-\d{2}$/.test(line.date ?? '') ? line.date : null,
+        merchant: String(line.merchant ?? '').trim().slice(0, 80),
+        amount: line.amount,
+        type: line.type,
+        category: line.category,
+      };
+    });
+    // Built from the lines, so the dashboard split and the audit list can never disagree.
+    const breakdown = {};
+    transactions.forEach(({ type, category, amount }) => {
+      if (type === 'purchase' || type === 'refund') breakdown[category] = (breakdown[category] ?? 0) + (type === 'refund' ? -amount : amount);
+    });
+    Object.entries(breakdown).forEach(([category, value]) => {
+      if (value > 0) breakdown[category] = Math.round(value * 100) / 100;
+      else delete breakdown[category];
+    });
+    const split = Object.values(breakdown).reduce((total, value) => total + value, 0);
     return {
-      date: /^\d{4}-\d{2}-\d{2}$/.test(line.date ?? '') ? line.date : null,
-      merchant: String(line.merchant ?? '').trim().slice(0, 80),
-      amount: line.amount,
-      type: line.type,
-      category: line.category,
+      cardId: cardIds.includes(card.cardId) ? card.cardId : null,
+      amount: card.amountDue,
+      due: card.dueDate,
+      breakdown,
+      transactions,
+      warning: split > card.amountDue + 0.01 ? 'The breakdown adds up to more than the amount due.' : '',
     };
   });
-  // Built from the lines, so the dashboard split and the audit list can never disagree.
-  const breakdown = {};
-  transactions.forEach(({ type, category, amount }) => {
-    if (type === 'purchase' || type === 'refund') breakdown[category] = (breakdown[category] ?? 0) + (type === 'refund' ? -amount : amount);
-  });
-  Object.entries(breakdown).forEach(([category, value]) => {
-    if (value > 0) breakdown[category] = Math.round(value * 100) / 100;
-    else delete breakdown[category];
-  });
-  const warnings = [raw.warning?.trim()].filter(Boolean);
-  const split = Object.values(breakdown).reduce((total, value) => total + value, 0);
-  if (split > raw.amountDue + 0.01) warnings.push('The breakdown adds up to more than the amount due.');
 
   const { input_tokens: input = 0, output_tokens: output = 0 } = response.usage ?? {};
   return {
-    cardId: cardIds.includes(raw.cardId) ? raw.cardId : null,
-    amount: raw.amountDue,
-    due: raw.dueDate,
-    breakdown,
-    transactions,
-    warning: warnings.join(' '),
+    statements,
+    warning: raw.warning?.trim() ?? '',
     // Claude Opus 5.5 list price, $4 in / $20 out per million tokens; a fallback model may bill differently.
     costUsd: (input * 4 + output * 20) / 1e6,
   };

@@ -29,8 +29,16 @@ export default function ScanSheet({ open, cards, onClose, onApply }) {
       const { pdfToImages, readStatement } = await import('../lib/soaScan');
       const images = await pdfToImages(file, password);
       patchRow(id, { status: 'reading' });
-      const result = await readStatement(apiKey, images, cards);
-      patchRow(id, { status: 'ready', result, cardId: result.cardId });
+      const { statements, warning, costUsd } = await readStatement(apiKey, images, cards);
+      // A combined SOA (several cards) becomes one row per card, each saved on its own.
+      setRows((prev) => prev.flatMap((row) => (row.id !== id ? [row] : statements.map((statement, index) => ({
+        ...row,
+        id: index ? `${id}-${index}` : id,
+        part: statements.length > 1 ? `${index + 1} of ${statements.length}` : null,
+        status: 'ready',
+        cardId: statement.cardId,
+        result: { ...statement, warning: [index ? '' : warning, statement.warning].filter(Boolean).join(' '), costUsd: index ? null : costUsd },
+      })))));
     } catch (err) {
       if (err?.name === 'PasswordException') patchRow(id, { status: 'locked', wrongPassword: Boolean(password) });
       else patchRow(id, {
@@ -94,7 +102,7 @@ export default function ScanSheet({ open, cards, onClose, onApply }) {
 
           {rows.map((row) => (
             <div key={row.id} className="soa-row">
-              <span className="muted small soa-file">{row.file.name}</span>
+              <span className="muted small soa-file">{row.file.name}{row.part ? ` · card ${row.part}` : ''}</span>
 
               {['scanning', 'reading'].includes(row.status) ? (
                 <div className="soa-loading" role="status">
@@ -159,7 +167,7 @@ export default function ScanSheet({ open, cards, onClose, onApply }) {
                   {row.error ? <p className="dn small">{row.error}</p> : null}
                   <p className="muted small">
                     {row.status === 'saved' ? 'Saved. ' : row.status === 'saving' ? 'Saving… ' : ''}
-                    Scan cost ≈ ${row.result.costUsd.toFixed(3)}
+                    {row.result.costUsd != null ? `Scan cost ≈ $${row.result.costUsd.toFixed(3)}` : null}
                   </p>
                 </>
               ) : null}
