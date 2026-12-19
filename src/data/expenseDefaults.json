@@ -18,7 +18,8 @@
     { "id": "shopee", "name": "Shopee", "logo": "https://www.google.com/s2/favicons?domain=shopee.ph&sz=64" },
     { "id": "lazada", "name": "Lazada", "logo": "https://www.google.com/s2/favicons?domain=lazada.com.ph&sz=64" },
     { "id": "temu", "name": "Temu", "logo": "https://www.google.com/s2/favicons?domain=temu.com&sz=64" },
-    { "id": "shein", "name": "Shein", "logo": "https://www.google.com/s2/favicons?domain=shein.com&sz=64" }
+    { "id": "shein", "name": "Shein", "logo": "https://www.google.com/s2/favicons?domain=shein.com&sz=64" },
+    { "id": "tiktok", "name": "TikTok Shop", "logo": "https://www.google.com/s2/favicons?domain=tiktok.com&sz=64" }
   ],
   "billers": [
     { "id": "pldt", "name": "PLDT", "category": "Utilities", "logo": "https://www.google.com/s2/favicons?domain=pldthome.com&sz=64" },
