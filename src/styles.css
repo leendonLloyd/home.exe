@@ -2390,3 +2390,11 @@ table.log .sum {
 @media (prefers-reduced-motion: reduce) {
   .scan-done { animation: none; }
 }
+
+.xp-shop img {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  margin-right: 4px;
+  vertical-align: -1px;
+}

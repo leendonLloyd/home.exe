@@ -68,7 +68,7 @@ function Section({ title, total, onAdd, children }) {
 
 export default function Expenses() {
   const store = useExpensesStore();
-  const { goal, card, bill, debit, balance, log, payment, gift } = store.byKind;
+  const { goal, card, bill, debit, balance, log, payment, gift, pet } = store.byKind;
   const [editing, setEditing] = useState(null);
   const [scanning, setScanning] = useState(false);
   const [scanStatus, setScanStatus] = useState(null);
@@ -337,6 +337,26 @@ export default function Expenses() {
             </Section>
           );
         })()}
+
+        <Section title="Pet expenses" total={`${peso(sum(pet))} · not counted`} onAdd={() => open('pet')}>
+          {/* Tracking only, like the purchase log: these orders are paid by card or cash, which the totals already count. */}
+          <ul className="xp-log">
+            {[...pet].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).map((item) => {
+              const shop = DEFAULTS.shops.find((entry) => entry.id === item.shop);
+              return (
+                <li key={item.id}>
+                  <button type="button" onClick={() => open('pet', item)}>
+                    <span className="xp-log-date">{shortDate(item.at)}</span>
+                    <span className="xp-log-name">{item.name}</span>
+                    <strong>{peso(item.amount)}</strong>
+                    <span className="muted xp-shop">{shop ? <><img src={shop.logo} alt="" />{shop.name}</> : 'Other'}</span>
+                  </button>
+                </li>
+              );
+            })}
+            {store.ready && !pet.length ? <li className="muted small xp-log-empty">Add a pet order to start tracking.</li> : null}
+          </ul>
+        </Section>
       </main>
 
       {(() => {

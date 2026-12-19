@@ -36,7 +36,7 @@ export const useExpensesStore = () => {
   }, [docs, report]);
 
   const byKind = useMemo(() => {
-    const out = { goal: [], card: [], bill: [], debit: [], balance: [], log: [], payment: [], gift: [] };
+    const out = { goal: [], card: [], bill: [], debit: [], balance: [], log: [], payment: [], gift: [], pet: [] };
     Object.entries(docs ?? {}).forEach(([id, value]) => out[value.kind]?.push({ ...value, id }));
     return out;
   }, [docs]);
