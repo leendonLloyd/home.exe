@@ -49,16 +49,16 @@ export default function ExpenseSheet({ open, kind, item, cards = [], paid = 0, o
 
   // goalOnly entries (Pag-IBIG MP2) hold savings, so they appear only as a goal's home.
   const banks = DEFAULTS.banks.filter((bank) => (kind === 'card' ? bank.credit : kind === 'goal' || !bank.goalOnly));
-  const named = kind === 'goal' || kind === 'debit' || kind === 'bill' || kind === 'log' || kind === 'gift' || kind === 'pet';
+  const named = kind === 'goal' || kind === 'bill' || kind === 'log' || kind === 'gift' || kind === 'pet';
   const isLog = kind === 'log';
   const isGift = kind === 'gift';
   const isPet = kind === 'pet';
-  const dated = isLog || isPet;
+  const dated = isLog || isPet || kind === 'debit';
   const paidFrom = kind === 'debit' || kind === 'bill';
   const isBudget = kind === 'budget';
   const owned = ['card', 'bill', 'debit', 'log'].includes(kind);
-  const showName = named || kind === 'card' || kind === 'balance';
-  const optionalName = { card: ['Card name (optional)', 'e.g. Signature'], balance: ['Account name (optional)', 'e.g. Savings, Don'] }[kind];
+  const showName = named || kind === 'card' || kind === 'balance' || kind === 'debit';
+  const optionalName = { card: ['Card name (optional)', 'e.g. Signature'], balance: ['Account name (optional)', 'e.g. Savings, Don'], debit: ['Note (optional)', 'e.g. Water refill'] }[kind];
   const amountKey = kind === 'goal' ? 'current' : 'amount';
 
   const optionalAmount = (value) => value === '' || value == null || num(value) >= 0;
@@ -79,7 +79,7 @@ export default function ExpenseSheet({ open, kind, item, cards = [], paid = 0, o
       onClose();
       return;
     }
-    const data = isBudget || dated ? { amount: num(draft.amount) } : { bank: draft.bank ?? null, [amountKey]: num(draft[amountKey]) };
+    const data = isBudget || isLog || isPet ? { amount: num(draft.amount) } : { bank: draft.bank ?? null, [amountKey]: num(draft[amountKey]) };
     if (showName) data.name = (draft.name ?? '').trim();
     if (kind === 'goal') data.target = num(draft.target);
     if (kind === 'card') Object.assign(data, { network: draft.network, due: draft.due });
@@ -238,8 +238,8 @@ export default function ExpenseSheet({ open, kind, item, cards = [], paid = 0, o
         </>
       ) : null}
 
-      {isBudget || dated || isGift ? null : <label className="field-label">{paidFrom ? 'Paid from' : kind === 'goal' ? 'Bank (optional)' : 'Bank'}</label>}
-      {isBudget || dated || isGift ? null : <div className="chip-wrap">
+      {isBudget || isLog || isPet || isGift ? null : <label className="field-label">{paidFrom ? 'Paid from' : kind === 'goal' ? 'Bank (optional)' : 'Bank'}</label>}
+      {isBudget || isLog || isPet || isGift ? null : <div className="chip-wrap">
         {paidFrom ? (
           <LogoChip option={{ name: 'Cash', icon: 'cash' }} active={!draft.bank} onClick={() => patch({ bank: null })} />
         ) : null}

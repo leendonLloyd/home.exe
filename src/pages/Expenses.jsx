@@ -76,29 +76,32 @@ export default function Expenses() {
   const [personOpen, setPersonOpen] = useState(null);
   const gripY = useRef(null);
 
+  // Debits are dated, so only this month's count; older ones without a date count until they get one.
+  const debitNow = useMemo(() => debit.filter((row) => !row.at || monthKey(new Date(row.at)) === monthKey(new Date())), [debit]);
   // Cards, bills and debits marked personal stay out of the shared dashboard, totals and budget.
   const shared = useMemo(() => ({
     card: card.filter((row) => !row.owner),
-    other: [...bill, ...debit].filter((row) => !row.owner),
-  }), [card, bill, debit]);
+    other: [...bill, ...debitNow].filter((row) => !row.owner),
+  }), [card, bill, debitNow]);
   const breakdown = useMemo(() => breakdownOf(shared.card, shared.other), [shared]);
   const personal = useMemo(() => DEFAULTS.owners
     .map((owner) => ({
       ...owner,
       cards: card.filter((row) => row.owner === owner.id),
-      others: [...bill, ...debit].filter((row) => row.owner === owner.id),
+      others: [...bill, ...debitNow].filter((row) => row.owner === owner.id),
     }))
     .filter((owner) => owner.cards.length || owner.others.length)
     .map((owner) => ({
       ...owner,
       total: sum(owner.cards) + sum(owner.others),
       breakdown: breakdownOf(owner.cards, owner.others),
-    })), [card, bill, debit]);
+    })), [card, bill, debitNow]);
 
   const total = sum(shared.card) + sum(shared.other);
   const paymentsFor = (item) => payment.filter((row) => row.target === item.id && row.period === periodOf(item));
   const leftOn = (item) => Math.max(0, Math.round((item.amount - sum(paymentsFor(item))) * 100) / 100);
-  const toPay = [...shared.card, ...bill.filter((row) => !row.owner)].reduce((left, item) => left + leftOn(item), 0);
+  const toPay = [...shared.card, ...bill.filter((row) => !row.owner)].reduce((left, item) => left + leftOn(item), 0)
+    + sum(debitNow.filter((row) => !row.owner && !row.paid));
   // Replaces the tile's due line once anything is paid this period.
   const payLine = (item, fallback) => {
     const paid = paymentsFor(item);
@@ -255,11 +258,32 @@ export default function Expenses() {
           </div>
         </Section>
 
-        <Section title="Debit / Cash" total={peso(sum(debit))} onAdd={() => open('debit')}>
-          <div className="xp-cards">
-            {debit.map((item) => tile('debit', item, [item.name, item.category]))}
-            {addTile('debit', debit)}
-          </div>
+        <Section title="Debit / Cash" total={`${peso(sum(debitNow))} this month`} onAdd={() => open('debit')}>
+          <ul className="xp-log xp-gifts xp-debits">
+            {[...debit].sort((a, b) => (b.at ?? Infinity) - (a.at ?? Infinity)).map((item, index, rows) => {
+              const month = item.at ? monthKey(new Date(item.at)) : 'undated';
+              const bank = BANKS[item.bank];
+              return [
+                index === 0 || (rows[index - 1].at ? monthKey(new Date(rows[index - 1].at)) : 'undated') !== month ? (
+                  <li key={month} className="xp-log-month">{item.at ? new Date(item.at).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' }) : 'No date'}</li>
+                ) : null,
+                <li key={item.id} className={item.paid ? 'done' : undefined}>
+                  <input type="checkbox" checked={Boolean(item.paid)} aria-label={`${item.category} ${peso(item.amount)} paid`}
+                    onChange={() => store.save('debit', item.id, { paid: !item.paid })} />
+                  <button type="button" data-owner={item.owner || undefined} onClick={() => open('debit', item)}>
+                    <span className="xp-log-date">{item.at ? shortDate(item.at) : '—'}</span>
+                    <span className="xp-log-name">{item.category}</span>
+                    <strong>{peso(item.amount)}</strong>
+                    <span className="muted xp-shop">
+                      {bank ? <><img src={bank.logo} alt="" />{bank.name}</> : 'Cash'}
+                      {[item.name, DEFAULTS.owners.find((owner) => owner.id === item.owner)?.name].filter(Boolean).map((text) => ` · ${text}`)}
+                    </span>
+                  </button>
+                </li>,
+              ];
+            })}
+            {store.ready && !debit.length ? <li className="muted small xp-log-empty">Add a debit or cash expense.</li> : null}
+          </ul>
         </Section>
 
         <Section title="Bank balances" total={peso(sum(balance))} onAdd={() => open('balance')}>

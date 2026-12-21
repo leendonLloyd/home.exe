@@ -2348,6 +2348,28 @@ table.log .sum {
   text-align: right;
 }
 
+.xp-debits li.xp-log-month {
+  padding: 5px 10px;
+}
+
+.xp-debits button {
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+}
+
+.xp-debits button .muted {
+  grid-column: 2;
+  font-size: 11px;
+}
+
+.xp-debits button strong {
+  grid-row: span 2;
+}
+
+.xp-debits li.done button strong {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
 .xp-gifts li.done .xp-log-name {
   color: var(--muted);
   text-decoration: line-through;
