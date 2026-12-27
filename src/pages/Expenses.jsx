@@ -71,7 +71,7 @@ function Section({ title, total, onAdd, collapsible = false, children }) {
 
 export default function Expenses() {
   const store = useExpensesStore();
-  const { goal, card, bill, debit, balance, log, payment, pet } = store.byKind;
+  const { goal, card, bill, debit, balance, log, payment, pet, care } = store.byKind;
   const [editing, setEditing] = useState(null);
   const [scanning, setScanning] = useState(false);
   const [scanStatus, setScanStatus] = useState(null);
@@ -356,6 +356,23 @@ export default function Expenses() {
               );
             })}
             {store.ready && !pet.length ? <li className="muted small xp-log-empty">Add a pet order to start tracking.</li> : null}
+          </ul>
+        </Section>
+
+        <Section title="Self care" collapsible total={`${peso(sum(care))} · not counted`} onAdd={() => open('care')}>
+          {/* Tracking only, like pet expenses: paid by card or cash, which the totals already count. */}
+          <ul className="xp-log">
+            {[...care].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).map((item) => (
+              <li key={item.id}>
+                <button type="button" onClick={() => open('care', item)}>
+                  <span className="xp-log-date">{shortDate(item.at)}</span>
+                  <span className="xp-log-name">{item.name}</span>
+                  <strong>{peso(item.amount)}</strong>
+                  <span className="muted">{item.place}</span>
+                </button>
+              </li>
+            ))}
+            {store.ready && !care.length ? <li className="muted small xp-log-empty">Add a self care purchase to start tracking.</li> : null}
           </ul>
         </Section>
       </main>

@@ -24,6 +24,7 @@ Allowed ids for banks, card types and categories are in `src/data/expenseDefault
 - `log`: a purchase tracked before the SOA, `{ "name": "S&R run", "amount": 5320.75, "category": "Groceries", "card": "card-bpi-amore", "at": 1797500000000 }`. `card` is a card doc id or null for cash; `at` is epoch ms; `owner` is `"don"`, `"shy"` or null. Logs are never counted in any total.
 - `payment`: a card or bill marked paid, `{ "target": "card-bpi-amore", "targetKind": "card", "period": "2026-12-22", "amount": 9200, "from": "maya", "at": 1797500000000, "label": "BPI Amore Visa" }`. `period` is the card's due date, or `YYYY-MM` for a bill; `from` is a bank id or null for cash. Payments never change bank balances.
 - `pet`: a pet order, `{ "name": "Cat litter 10L", "amount": 450, "shop": "shopee", "at": 1797500000000 }`. `shop` is shopee, lazada, temu, shein or tiktok. Pet expenses are never counted in any total.
+- `care`: a self care purchase, `{ "name": "Haircut", "place": "Bench Fix", "amount": 350, "at": 1797500000000 }`. Never counted in any total.
 - `bill` and `debit` also take `owner` (`"don"`, `"shy"` or null) the same way cards do.
 - `bill`: a monthly bill, `{ "name": "Converge", "amount": 1899, "day": 5, "category": "Utilities", "bank": null }`. `day` is the due day of the month (1–31); `bank` null means paid in cash. `biller` is `"pldt"`, `"meralco"`, `"byd"` (auto loan) or null, and picks the logo.
 - `debit`: `{ "name": "Meralco", "amount": 3500, "category": "Utilities", "bank": "maya" }`. `bank` null means paid in cash.

@@ -9,7 +9,7 @@ const dayOf = (at) => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 };
 
-const TITLES = { goal: 'goal', card: 'credit card bill', bill: 'monthly bill', debit: 'debit / cash expense', balance: 'bank balance', log: 'purchase', pet: 'pet expense' };
+const TITLES = { goal: 'goal', card: 'credit card bill', bill: 'monthly bill', debit: 'debit / cash expense', balance: 'bank balance', log: 'purchase', pet: 'pet expense', care: 'self care expense' };
 
 export function LogoChip({ option, active, onClick }) {
   return (
@@ -49,10 +49,11 @@ export default function ExpenseSheet({ open, kind, item, cards = [], paid = 0, o
 
   // goalOnly entries (Pag-IBIG MP2) hold savings, so they appear only as a goal's home.
   const banks = DEFAULTS.banks.filter((bank) => (kind === 'card' ? bank.credit : kind === 'goal' || !bank.goalOnly));
-  const named = kind === 'goal' || kind === 'bill' || kind === 'log' || kind === 'pet';
+  const named = kind === 'goal' || kind === 'bill' || kind === 'log' || kind === 'pet' || kind === 'care';
   const isLog = kind === 'log';
   const isPet = kind === 'pet';
-  const dated = isLog || isPet || kind === 'debit';
+  const isCare = kind === 'care';
+  const dated = isLog || isPet || isCare || kind === 'debit';
   const paidFrom = kind === 'debit' || kind === 'bill';
   const isBudget = kind === 'budget';
   const owned = ['card', 'bill', 'debit', 'log'].includes(kind);
@@ -68,11 +69,12 @@ export default function ExpenseSheet({ open, kind, item, cards = [], paid = 0, o
     (kind !== 'card' || Boolean(draft.bank && draft.network && draft.due)) &&
     (kind !== 'bill' || (Number.isInteger(num(draft.day)) && num(draft.day) >= 1 && num(draft.day) <= 31)) &&
     (kind !== 'balance' || Boolean(draft.bank)) &&
-    (!isPet || Boolean(draft.shop));
+    (!isPet || Boolean(draft.shop)) &&
+    (!isCare || Boolean(draft.place?.trim()));
 
   const submit = () => {
     if (!valid) return;
-    const data = isBudget || isLog || isPet ? { amount: num(draft.amount) } : { bank: draft.bank ?? null, [amountKey]: num(draft[amountKey]) };
+    const data = isBudget || isLog || isPet || isCare ? { amount: num(draft.amount) } : { bank: draft.bank ?? null, [amountKey]: num(draft[amountKey]) };
     if (showName) data.name = (draft.name ?? '').trim();
     if (kind === 'goal') data.target = num(draft.target);
     if (kind === 'card') Object.assign(data, { network: draft.network, due: draft.due });
@@ -85,6 +87,7 @@ export default function ExpenseSheet({ open, kind, item, cards = [], paid = 0, o
     }
     if (isLog) Object.assign(data, { category: draft.category ?? 'Groceries', card: draft.card ?? null });
     if (isPet) data.shop = draft.shop;
+    if (isCare) data.place = draft.place.trim();
     if (kind === 'bill') Object.assign(data, { day: num(draft.day), category: draft.category ?? 'Utilities', biller: draft.biller ?? null });
     onSave(data);
     onClose();
@@ -155,14 +158,21 @@ export default function ExpenseSheet({ open, kind, item, cards = [], paid = 0, o
         </>
       ) : null}
 
+      {isCare ? (
+        <>
+          <label className="field-label" htmlFor="xp-place">Place</label>
+          <input id="xp-place" value={draft.place ?? ''} maxLength={40} placeholder="e.g. Bench Fix" onChange={(event) => patch({ place: event.target.value })} />
+        </>
+      ) : null}
+
       {showName ? (
         <>
-          <label className="field-label" htmlFor="xp-name">{optionalName?.[0] ?? (isPet ? 'Item' : 'Name')}</label>
+          <label className="field-label" htmlFor="xp-name">{optionalName?.[0] ?? (isPet ? 'Item' : isCare ? 'Product' : 'Name')}</label>
           <input id="xp-name" value={draft.name ?? ''} maxLength={40} placeholder={optionalName?.[1]} onChange={(event) => patch({ name: event.target.value })} />
         </>
       ) : null}
 
-      <Amount id="xp-amount" label={kind === 'goal' ? 'Current fund (₱)' : isBudget ? 'Monthly budget (₱)' : isPet ? 'Cost (₱)' : 'Amount (₱)'} value={draft[amountKey] ?? ''}
+      <Amount id="xp-amount" label={kind === 'goal' ? 'Current fund (₱)' : isBudget ? 'Monthly budget (₱)' : isPet || isCare ? 'Cost (₱)' : 'Amount (₱)'} value={draft[amountKey] ?? ''}
           onChange={(value) => patch({ [amountKey]: value })} />
       )}
 
@@ -221,8 +231,8 @@ export default function ExpenseSheet({ open, kind, item, cards = [], paid = 0, o
         </>
       ) : null}
 
-      {isBudget || isLog || isPet ? null : <label className="field-label">{paidFrom ? 'Paid from' : kind === 'goal' ? 'Bank (optional)' : 'Bank'}</label>}
-      {isBudget || isLog || isPet ? null : <div className="chip-wrap">
+      {isBudget || isLog || isPet || isCare ? null : <label className="field-label">{paidFrom ? 'Paid from' : kind === 'goal' ? 'Bank (optional)' : 'Bank'}</label>}
+      {isBudget || isLog || isPet || isCare ? null : <div className="chip-wrap">
         {paidFrom ? (
           <LogoChip option={{ name: 'Cash', icon: 'cash' }} active={!draft.bank} onClick={() => patch({ bank: null })} />
         ) : null}
