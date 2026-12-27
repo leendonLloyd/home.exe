@@ -68,7 +68,6 @@ export default function ExpenseSheet({ open, kind, item, cards = [], paid = 0, o
     (kind !== 'goal' || num(draft.target) > 0) &&
     (kind !== 'card' || Boolean(draft.bank && draft.network && draft.due)) &&
     (kind !== 'bill' || (Number.isInteger(num(draft.day)) && num(draft.day) >= 1 && num(draft.day) <= 31)) &&
-    (kind !== 'balance' || Boolean(draft.bank)) &&
     (!isPet || Boolean(draft.shop)) &&
     (!isCare || Boolean(draft.place?.trim()));
 
@@ -232,7 +231,7 @@ export default function ExpenseSheet({ open, kind, item, cards = [], paid = 0, o
 
       {isBudget || isLog || isPet || isCare ? null : <label className="field-label">{paidFrom ? 'Paid from' : kind === 'goal' ? 'Bank (optional)' : 'Bank'}</label>}
       {isBudget || isLog || isPet || isCare ? null : <div className="chip-wrap">
-        {paidFrom ? (
+        {paidFrom || kind === 'balance' ? (
           <LogoChip option={{ name: 'Cash', icon: 'cash' }} active={!draft.bank} onClick={() => patch({ bank: null })} />
         ) : null}
         {banks.map((bank) => (

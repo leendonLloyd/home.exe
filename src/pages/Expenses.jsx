@@ -139,7 +139,7 @@ export default function Expenses() {
         <span className="xp-card-side">
           {BILLERS[item.biller] ? <span className="xp-pill xp-biller" title={BILLERS[item.biller].name}><img className="xp-logo" src={BILLERS[item.biller].logo} alt={BILLERS[item.biller].name} /></span> : null}
           {bank ? <span className="xp-pill" title={bank.name}><img className="xp-logo" src={bank.logo} alt={bank.name} /></span> : null}
-          {!bank && (kind === 'debit' || kind === 'bill') ? <span className="xp-pill xp-cash" title="Cash"><Icon name="cash" size={14} /></span> : null}
+          {!bank && (kind === 'debit' || kind === 'bill' || kind === 'balance') ? <span className="xp-pill xp-cash" title="Cash"><Icon name="cash" size={14} /></span> : null}
           {network ? <img className="xp-net" src={network.logo} alt={network.name} /> : null}
         </span>
         {progress == null ? null : <i className="xp-bar" style={{ '--w': `${Math.min(100, progress * 100)}%` }} />}
@@ -291,8 +291,8 @@ export default function Expenses() {
 
         <Section title="Bank balances" total={peso(sum(balance))} onAdd={() => open('balance')}>
           <div className="xp-cards">
-            {[...balance].sort((a, b) => `${BANKS[a.bank]?.name} ${a.name ?? ''}`.localeCompare(`${BANKS[b.bank]?.name} ${b.name ?? ''}`))
-              .map((item) => tile('balance', item, [item.name, BANKS[item.bank]?.name].filter(Boolean)))}
+            {[...balance].sort((a, b) => `${BANKS[a.bank]?.name ?? 'Cash'} ${a.name ?? ''}`.localeCompare(`${BANKS[b.bank]?.name ?? 'Cash'} ${b.name ?? ''}`))
+              .map((item) => tile('balance', item, [item.name, BANKS[item.bank]?.name ?? 'Cash'].filter(Boolean)))}
             {addTile('balance', balance)}
           </div>
         </Section>
