@@ -173,8 +173,7 @@ export default function ExpenseSheet({ open, kind, item, cards = [], paid = 0, o
       ) : null}
 
       <Amount id="xp-amount" label={kind === 'goal' ? 'Current fund (₱)' : isBudget ? 'Monthly budget (₱)' : isPet || isCare ? 'Cost (₱)' : 'Amount (₱)'} value={draft[amountKey] ?? ''}
-          onChange={(value) => patch({ [amountKey]: value })} />
-      )}
+        onChange={(value) => patch({ [amountKey]: value })} />
 
       {kind === 'card' ? (
         <>
