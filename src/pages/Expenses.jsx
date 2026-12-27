@@ -53,22 +53,25 @@ function BreakdownBars({ rows, total }) {
   );
 }
 
-function Section({ title, total, onAdd, children }) {
+function Section({ title, total, onAdd, collapsible = false, children }) {
+  const [open, setOpen] = useState(!collapsible);
   return (
     <section className="xp-sec">
       <header className="xp-sec-head">
-        <h2>{title}</h2>
+        {collapsible ? (
+          <h2><button type="button" className="xp-sec-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>{title} <span aria-hidden="true">{open ? '▾' : '▸'}</span></button></h2>
+        ) : <h2>{title}</h2>}
         <span className="xp-sec-total">{total}</span>
         {onAdd ? <button type="button" className="micro-btn" onClick={onAdd} aria-label={`Add to ${title}`}>+</button> : null}
       </header>
-      {children}
+      {open ? children : null}
     </section>
   );
 }
 
 export default function Expenses() {
   const store = useExpensesStore();
-  const { goal, card, bill, debit, balance, log, payment, gift, pet } = store.byKind;
+  const { goal, card, bill, debit, balance, log, payment, pet } = store.byKind;
   const [editing, setEditing] = useState(null);
   const [scanning, setScanning] = useState(false);
   const [scanStatus, setScanStatus] = useState(null);
@@ -336,33 +339,7 @@ export default function Expenses() {
             {store.ready && !payment.length ? <li className="muted small xp-log-empty">Open a card or bill and mark it paid to start the history.</li> : null}
           </ul>
         </Section>
-        {(() => {
-          const gifts = gift.filter((row) => row.list === DEFAULTS.gifts.list).sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9));
-          const bought = gifts.filter((row) => row.bought).length;
-          return (
-            <Section title={DEFAULTS.gifts.title} total={`${bought}/${gifts.length} · ${peso(sum(gifts, 'cost'))} of ${peso(sum(gifts, 'budget'))}`}
-              onAdd={() => open('gift')}>
-              {/* Tracking only, like the purchase log: gifts are paid by card or cash, which the totals already count. */}
-              <ul className="xp-log xp-gifts">
-                {gifts.map((row) => (
-                  <li key={row.id} className={row.bought ? 'done' : undefined}>
-                    <input type="checkbox" checked={Boolean(row.bought)} aria-label={`${row.name} bought`}
-                      onChange={() => store.save('gift', row.id, { bought: !row.bought })} />
-                    <button type="button" onClick={() => open('gift', row)}>
-                      <span className="xp-log-name">{row.name}</span>
-                      <span className="muted">{row.budget == null ? 'No budget' : peso(row.budget)}</span>
-                      <strong className={row.cost != null && row.budget != null && row.cost > row.budget ? 'dn' : undefined}>
-                        {row.cost == null ? '—' : peso(row.cost)}
-                      </strong>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </Section>
-          );
-        })()}
-
-        <Section title="Pet expenses" total={`${peso(sum(pet))} · not counted`} onAdd={() => open('pet')}>
+        <Section title="Pet expenses" collapsible total={`${peso(sum(pet))} · not counted`} onAdd={() => open('pet')}>
           {/* Tracking only, like the purchase log: these orders are paid by card or cash, which the totals already count. */}
           <ul className="xp-log">
             {[...pet].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).map((item) => {
@@ -425,9 +402,7 @@ export default function Expenses() {
           label: editing.kind === 'card' ? cardName(editing.item) : editing.item.name,
         })}
         onClose={() => setEditing(null)}
-        onSave={(data) => store.save(editing.kind, editing.item?.id, editing.kind === 'gift' && !editing.item
-          ? { ...data, list: DEFAULTS.gifts.list, order: Math.max(0, ...gift.map((row) => row.order ?? 0)) + 1 }
-          : data)}
+        onSave={(data) => store.save(editing.kind, editing.item?.id, data)}
         onDelete={() => store.remove(editing.item.id)}
       />
     </div>

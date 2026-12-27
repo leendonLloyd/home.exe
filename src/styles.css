@@ -2420,3 +2420,14 @@ table.log .sum {
   margin-right: 4px;
   vertical-align: -1px;
 }
+
+.xp-sec-toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
