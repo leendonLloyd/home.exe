@@ -53,6 +53,33 @@ function BreakdownBars({ rows, total }) {
   );
 }
 
+// Past months sit on top, collapsed; this month (and undated rows) stay open below them.
+function MonthList({ rows, className, empty, children }) {
+  const [opened, setOpened] = useState({});
+  const current = monthKey(new Date());
+  const groups = {};
+  rows.forEach((row) => { (groups[row.at ? monthKey(new Date(row.at)) : 'undated'] ??= []).push(row); });
+  return (
+    <ul className={className}>
+      {Object.keys(groups).sort().map((key) => {
+        // 'undated' sorts after every YYYY-MM, so it counts as open like the current month.
+        const shown = opened[key] ?? key >= current;
+        const label = key === 'undated' ? 'No date' : new Date(`${key}-01T12:00`).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' });
+        return [
+          <li key={key} className="xp-log-month">
+            <button type="button" aria-expanded={shown} onClick={() => setOpened({ ...opened, [key]: !shown })}>
+              <span>{label}</span>
+              <span>{peso(sum(groups[key]))} {shown ? '▾' : '▸'}</span>
+            </button>
+          </li>,
+          ...(shown ? [...groups[key]].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).map(children) : []),
+        ];
+      })}
+      {rows.length ? null : empty}
+    </ul>
+  );
+}
+
 function Section({ title, total, onAdd, collapsible = false, children }) {
   const [open, setOpen] = useState(!collapsible);
   return (
@@ -262,14 +289,11 @@ export default function Expenses() {
         </Section>
 
         <Section title="Debit / Cash" total={`${peso(sum(debitNow))} this month`} onAdd={() => open('debit')}>
-          <ul className="xp-log xp-gifts xp-debits">
-            {[...debit].sort((a, b) => (b.at ?? Infinity) - (a.at ?? Infinity)).map((item, index, rows) => {
-              const month = item.at ? monthKey(new Date(item.at)) : 'undated';
+          <MonthList rows={debit} className="xp-log xp-gifts xp-debits"
+            empty={store.ready ? <li className="muted small xp-log-empty">Add a debit or cash expense.</li> : null}>
+            {(item) => {
               const bank = BANKS[item.bank];
-              return [
-                index === 0 || (rows[index - 1].at ? monthKey(new Date(rows[index - 1].at)) : 'undated') !== month ? (
-                  <li key={month} className="xp-log-month">{item.at ? new Date(item.at).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' }) : 'No date'}</li>
-                ) : null,
+              return (
                 <li key={item.id} className={item.paid ? 'done' : undefined}>
                   <input type="checkbox" checked={Boolean(item.paid)} aria-label={`${item.category} ${peso(item.amount)} paid`}
                     onChange={() => store.save('debit', item.id, { paid: !item.paid })} />
@@ -282,11 +306,10 @@ export default function Expenses() {
                       {[item.name, DEFAULTS.owners.find((owner) => owner.id === item.owner)?.name].filter(Boolean).map((text) => ` · ${text}`)}
                     </span>
                   </button>
-                </li>,
-              ];
-            })}
-            {store.ready && !debit.length ? <li className="muted small xp-log-empty">Add a debit or cash expense.</li> : null}
-          </ul>
+                </li>
+              );
+            }}
+          </MonthList>
         </Section>
 
         <Section title="Bank balances" total={peso(sum(balance))} onAdd={() => open('balance')}>
@@ -298,8 +321,9 @@ export default function Expenses() {
         </Section>
         <Section title="Purchase log" total={`${peso(sum(log))} · not counted`} onAdd={() => open('log')}>
           {/* Tracking only: these are settled through the card's SOA, so no total, breakdown or budget reads them. */}
-          <ul className="xp-log">
-            {[...log].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).map((item) => {
+          <MonthList rows={log} className="xp-log"
+            empty={store.ready ? <li className="muted small xp-log-empty">Log a purchase to track it before the SOA comes.</li> : null}>
+            {(item) => {
               const used = card.find((row) => row.id === item.card);
               return (
                 <li key={item.id}>
@@ -313,31 +337,24 @@ export default function Expenses() {
                   </button>
                 </li>
               );
-            })}
-            {store.ready && !log.length ? <li className="muted small xp-log-empty">Log a purchase to track it before the SOA comes.</li> : null}
-          </ul>
+            }}
+          </MonthList>
         </Section>
 
         <Section title="Payments" total={`${peso(sum(payment.filter((row) => monthKey(new Date(row.at)) === monthKey(new Date()))))} this month`}>
-          <ul className="xp-log">
-            {[...payment].sort((a, b) => b.at - a.at).map((row, index, rows) => {
-              const month = monthKey(new Date(row.at));
-              return [
-                index === 0 || monthKey(new Date(rows[index - 1].at)) !== month ? (
-                  <li key={month} className="xp-log-month">{new Date(row.at).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' })}</li>
-                ) : null,
-                <li key={row.id}>
+          <MonthList rows={payment} className="xp-log"
+            empty={store.ready ? <li className="muted small xp-log-empty">Open a card or bill and mark it paid to start the history.</li> : null}>
+            {(row) => (
+              <li key={row.id}>
                   <button type="button" onClick={() => window.confirm(`Remove the ${peso(row.amount)} payment for ${row.label}?`) && store.remove(row.id)}>
                     <span className="xp-log-date">{shortDate(row.at)}</span>
                     <span className="xp-log-name">{row.label}</span>
                     <strong>{peso(row.amount)}</strong>
                     <span className="muted">{row.from ? `from ${BANKS[row.from]?.name ?? row.from}` : 'Cash'}</span>
                   </button>
-                </li>,
-              ];
-            })}
-            {store.ready && !payment.length ? <li className="muted small xp-log-empty">Open a card or bill and mark it paid to start the history.</li> : null}
-          </ul>
+                </li>
+            )}
+          </MonthList>
         </Section>
         <Section title="Pet expenses" collapsible total={`${peso(sum(pet))} · not counted`} onAdd={() => open('pet')}>
           {/* Tracking only, like the purchase log: these orders are paid by card or cash, which the totals already count. */}

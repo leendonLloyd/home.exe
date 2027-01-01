@@ -2348,8 +2348,19 @@ table.log .sum {
   text-align: right;
 }
 
-.xp-debits li.xp-log-month {
+.xp-log li.xp-log-month {
+  padding: 0;
+}
+
+.xp-log .xp-log-month button {
+  display: flex;
+  justify-content: space-between;
   padding: 5px 10px;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
 }
 
 .xp-debits button {
